@@ -895,7 +895,7 @@
             <button class="jy-login-btn" id="jy-login-btn" title="登录 B 站账号">${IC.user}<span>登录</span></button>
             <div class="jy-login-pop" id="jy-login-pop">
               <div class="jy-login-name" id="jy-login-name"></div>
-              <button class="jy-logout-btn" id="jy-logout-btn">前往官网退出登录</button>
+              <button class="jy-logout-btn" id="jy-logout-btn">退出登录</button>
             </div>
           </div>
           <button class="jy-export" id="jy-export-btn">${IC.export} 导出</button>
@@ -2419,7 +2419,7 @@
       btn.innerHTML = (l.face ? `<img class="jy-login-face" src="${esc(l.face)}" alt="">` : IC.user) + `<span>已登录</span>`;
       btn.title = '已登录 B 站账号（点击查看）';
       if (refs.loginName) refs.loginName.textContent = '已登录 B 站账号';
-      if (refs.logoutBtn) refs.logoutBtn.textContent = '前往官网退出登录';
+      if (refs.logoutBtn) refs.logoutBtn.textContent = '退出登录';
     } else {
       btn.classList.remove('logged');
       btn.innerHTML = IC.user + '<span>登录</span>';
@@ -2434,9 +2434,15 @@
     }
     location.href = 'https://passport.bilibili.com/login?gourl=' + encodeURIComponent(location.href);
   }
-  // 退出登录交给 B 站官网账号页完成：脚本不读写 Cookie，也不调用退出接口
+  // 退出登录：桌面版由宿主程序清除 WebView2 的全部 Cookie（含 HttpOnly 登录 Cookie）后回到首页；
+  // 浏览器环境无法清除 HttpOnly Cookie，仍跳转官网账号页完成退出
   function doLogout() {
     if (refs.loginPop) refs.loginPop.classList.remove('open');
+    if (DESKTOP) {
+      toast('正在退出登录…');
+      desktopPost({ jy: 'win', act: 'logout' });
+      return;
+    }
     location.href = 'https://account.bilibili.com/account/home';
   }
 
@@ -4322,8 +4328,8 @@
         <div><b>时间线缩放</b>：拖动时间线右侧的缩放滑块，或在时间线区域按住 <code>Ctrl</code> 滚动鼠标滚轮。</div>
         <div><b>导入时间线</b>：点击时间线工具栏的「导入时间线」，可从本机剪映草稿列表选择草稿，或手动选择草稿文件夹里的 <code>draft_content.json</code>；只替换时间线显示（轨道、片段、文字、时长按草稿显示），播放仍是当前视频，时间线结尾自动循环，视频片段画面取自当前视频，点「切回演示」恢复原演示时间线。</div>
         <div><b>轨道高度</b>：把鼠标放在左侧轨道头下边缘（两条轨道交界处），按住上下拖动可调整该轨道高度。</div>
-        <div><b>登录</b>：顶栏右上角「登录」按钮会打开 B 站官方扫码登录页；退出登录会打开 B 站官网账号页，由官网完成退出（皮肤本身不读写 Cookie、不调用退出接口）。</div>
-        <div><b>快捷键</b>：<code>Alt+Shift+D</code> 运行诊断；播放页空格键播放/暂停由 B 站原生播放器响应。${DESKTOP ? '桌面调试版：<code>F12</code> 打开开发者工具；顶栏可拖动窗口、双击最大化，右上角为真实窗口控制按钮。' : ''}</div>
+        <div><b>登录</b>：顶栏右上角「登录」按钮会打开 B 站官方扫码登录页；登录后点击头像 →「退出登录」会直接清除本地登录 Cookie 并返回首页，不再跳转官网账号页。</div>
+        <div><b>快捷键</b>：<code>Alt+Shift+D</code> 运行诊断；播放页按空格键播放 / 暂停。${DESKTOP ? '桌面调试版：<code>F12</code> 打开开发者工具；顶栏可拖动窗口、双击最大化，右上角为真实窗口控制按钮。' : ''}</div>
         <div class="jy-note">说明：本皮肤只改变页面外观；发送评论、弹幕会作用于你的真实 B 站账号。皮肤不读取 Cookie、不调用 B 站签名接口，也不绕过验证码：搜索、热门、相关推荐、评论都取自同一页面里 B 站原生页面的显示内容。</div>
       </div>
     `);
@@ -4601,6 +4607,24 @@
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         try { window.parent.postMessage({ jy: 'exit-cinema' }, '*'); } catch (err) { /* ignore */ }
+        return;
+      }
+      // 焦点在视频子框架内时，空格键同样播放 / 暂停（接管后阻止 B 站原生播放器重复响应）
+      if ((e.key === ' ' || e.key === 'Spacebar' || e.code === 'Space') && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+        const t = e.target;
+        const tag = t && t.tagName ? t.tagName.toLowerCase() : '';
+        if (tag === 'input' || tag === 'textarea' || tag === 'select' || (t && t.isContentEditable)) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        frameAllowPlay = true;
+        const v = frameCurrentVideo();
+        if (!v) return;
+        if (v.paused) {
+          const p = v.play();
+          if (p && p.catch) p.catch(() => {});
+        } else {
+          try { v.pause(); } catch (err) { /* ignore */ }
+        }
       }
     }, true);
     window.__jyFrame = {
@@ -4676,8 +4700,16 @@
     // 防止原版页面被键盘方向键/空格/翻页键滚动（不影响播放器快捷键）
     const t = e.target;
     const tag = t && t.tagName ? t.tagName.toLowerCase() : '';
-    if (tag === 'input' || tag === 'textarea' || (t && t.isContentEditable)) return;
-    if ([' ', 'PageDown', 'PageUp', 'Home', 'End', 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].indexOf(e.key) >= 0) {
+    if (tag === 'input' || tag === 'textarea' || tag === 'select' || (t && t.isContentEditable)) return;
+    // 播放页空格键播放 / 暂停：视频在 iframe 里，焦点在外壳时由外壳统一转发
+    if (e.key === ' ' || e.key === 'Spacebar' || e.code === 'Space') {
+      if (!e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+        e.preventDefault();
+        if (state.mode === 'video' && !document.querySelector('.jy-mask')) onPlayClick();
+      }
+      return;
+    }
+    if (['PageDown', 'PageUp', 'Home', 'End', 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].indexOf(e.key) >= 0) {
       if (!e.altKey && !e.ctrlKey && !e.metaKey) e.preventDefault();
     }
   }, true);

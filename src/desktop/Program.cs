@@ -209,6 +209,10 @@ namespace JianyingSkin
                 {
                     OpenDevTools();
                 }
+                else if (msg.IndexOf("\"act\":\"logout\"", StringComparison.Ordinal) >= 0)
+                {
+                    ClearLoginState();
+                }
             }
             else if (msg.IndexOf("\"jy\":\"log\"", StringComparison.Ordinal) >= 0)
             {
@@ -411,6 +415,22 @@ namespace JianyingSkin
             catch (Exception ex)
             {
                 Log("devtools error: " + ex.Message);
+            }
+        }
+
+        // 退出登录：直接清除 WebView2 的全部 Cookie（含 HttpOnly 的 B 站登录 Cookie），再回到首页重新加载
+        private void ClearLoginState()
+        {
+            try
+            {
+                if (core == null) return;
+                core.CookieManager.DeleteAllCookies();
+                Log("logout: cookies cleared");
+                core.Navigate("https://www.bilibili.com/");
+            }
+            catch (Exception ex)
+            {
+                Log("logout error: " + ex.Message);
             }
         }
 
