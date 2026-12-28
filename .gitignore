@@ -1,0 +1,9 @@
+# 临时/无关文件
+_pdf2word_tmp/
+.workbuddy/
+ScreenShot_*.png
+
+# 构建产物
+dist/
+__pycache__/
+*.pyc
