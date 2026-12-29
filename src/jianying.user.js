@@ -441,9 +441,10 @@
   .jy-search input::placeholder { color: #777; }
   .jy-left-body { flex: 1; min-height: 0; display: flex; }
   .jy-folders { width: 92px; flex: none; padding: 8px 6px; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; }
-  .jy-folder { height: 30px; flex: none; display: flex; align-items: center; padding: 0 10px; border: none; border-radius: 5px; background: transparent; color: #b4b4b4; font-size: 12px; text-align: left; white-space: nowrap; }
+  .jy-folder { position: relative; height: 30px; flex: none; display: flex; align-items: center; padding: 0 10px; border: none; border-radius: 5px; background: transparent; color: #b4b4b4; font-size: 12px; text-align: left; white-space: nowrap; }
   .jy-folder:hover { background: #2f2f2f; color: #e8e8e8; }
   .jy-folder.active { background: #333; color: #00c1cd; }
+  .jy-folder.active::after, .jy-sticker-cat.active::after { content: ''; position: absolute; left: 6px; right: 6px; bottom: 0; height: 2px; border-radius: 2px; background: #00c1cd; }
   .jy-folder.dragging { background: #3a3a3a; color: #fff; opacity: .85; box-shadow: 0 2px 8px rgba(0,0,0,.45); }
   .jy-folders.jy-folders--drag { cursor: grabbing; }
   .jy-folder-tip { position: fixed; z-index: 2147483100; padding: 4px 8px; border-radius: 4px; background: #111; border: 1px solid #3a3a3a; color: #d8d8d8; font-size: 11px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .22s ease; box-shadow: 0 4px 12px rgba(0,0,0,.4); }
@@ -466,20 +467,22 @@
   /* 素材网格列数随左侧模块宽度自动增减；缩略图大小由 --jy-thumb-w 控制 */
   .jy-grid { flex: 1; min-height: 0; overflow-y: auto; padding: 0 10px 12px 2px; display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--jy-thumb-w, 60px), 1fr)); gap: 12px 8px; align-content: start; }
   .jy-card { min-width: 0; cursor: pointer; }
-  .jy-card-thumb { position: relative; aspect-ratio: 16 / 9; border-radius: 6px; overflow: hidden; background: #1a1a1a; border: 1px solid transparent; }
-  .jy-ratio-portrait .jy-card-thumb { aspect-ratio: 9 / 16; }
+  .jy-card-thumb { position: relative; aspect-ratio: 3 / 2; border-radius: 6px; overflow: hidden; background: #3d3d3d; border: 1px solid transparent; display: flex; align-items: center; justify-content: center; }
   .jy-card:hover .jy-card-thumb { border-color: #5a5a5a; }
   .jy-card.selected .jy-card-thumb { border-color: #00c1cd; }
-  .jy-card-thumb img { width: 100%; height: 100%; object-fit: cover; }
+  /* 封面按高度顶满容器，左右多余部分居中裁掉；竖屏模式则只在 3:2 容器正中留一个 9:16 显示区 */
+  .jy-card-media { width: 100%; height: 100%; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+  .jy-card-media img { height: 100%; width: auto; max-width: none; flex: none; display: block; }
+  .jy-ratio-portrait .jy-card-media { width: auto; height: 100%; aspect-ratio: 9 / 16; }
   .jy-card-dur { position: absolute; right: 4px; bottom: 4px; padding: 0 4px; height: 16px; line-height: 16px; border-radius: 3px; background: rgba(0,0,0,.72); color: #f0f0f0; font-size: 10px; font-family: Consolas, monospace; }
   .jy-card-add { position: absolute; left: 4px; top: 4px; width: 18px; height: 18px; border-radius: 4px; background: rgba(0,0,0,.62); color: #00c1cd; font-size: 13px; line-height: 17px; text-align: center; opacity: 0; transition: opacity .12s; }
   .jy-card:hover .jy-card-add { opacity: 1; }
-  .jy-card-title { margin-top: 5px; color: #cfcfcf; font-size: 11px; line-height: 15px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-all; }
+  .jy-card-title { margin-top: 5px; color: #cfcfcf; font-size: 11px; line-height: 15px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; word-break: break-all; }
   .jy-card:hover .jy-card-title { color: #fff; }
   .jy-empty { grid-column: 1 / -1; color: #7c7c7c; font-size: 12px; padding: 28px 8px; text-align: center; line-height: 20px; }
   /* 贴纸栏：左侧 emoji+文字小分区，右侧固定尺寸图标网格 */
   .jy-folders.jy-sticker-cats { width: 128px; padding: 8px 6px; gap: 2px; }
-  .jy-sticker-cat { height: 30px; flex: none; display: flex; align-items: center; gap: 7px; padding: 0 8px; border: none; border-radius: 5px; background: transparent; color: #b4b4b4; font-size: 12px; text-align: left; white-space: nowrap; cursor: pointer; }
+  .jy-sticker-cat { position: relative; height: 30px; flex: none; display: flex; align-items: center; gap: 7px; padding: 0 8px; border: none; border-radius: 5px; background: transparent; color: #b4b4b4; font-size: 12px; text-align: left; white-space: nowrap; cursor: pointer; }
   .jy-sticker-cat:hover { background: #2f2f2f; color: #e8e8e8; }
   .jy-sticker-cat.active { background: #333; color: #00c1cd; }
   .jy-sticker-cat .jy-cat-emoji { font-size: 15px; line-height: 1; flex: none; }
@@ -524,6 +527,9 @@
   .jy-zoom-pop.open { display: block; }
   .jy-zoom-pop-label { display: flex; align-items: center; justify-content: space-between; color: #9a9a9a; font-size: 11px; margin-bottom: 6px; }
   .jy-zoom-pop .jy-range { width: 100%; }
+  /* 100% 刻度线：min=50 max=300，对应 20% 位置，加上滑块半径补偿 */
+  .jy-video-zoom-track { position: relative; }
+  .jy-video-zoom-track::after { content: ''; position: absolute; left: calc(20% + 3px); top: 50%; transform: translate(-50%, -50%); width: 2px; height: 14px; border-radius: 1px; background: #00c1cd; pointer-events: none; }
   .jy-transport { height: 42px; flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 10px 0 12px; background: #1b1b1b; border-top: 1px solid #242424; position: relative; }
   .jy-time { display: flex; align-items: center; gap: 8px; flex: none; font-family: Consolas, "JetBrains Mono", monospace; font-size: 12px; white-space: nowrap; }
   .jy-cur { color: #00c1cd; }
@@ -1030,7 +1036,7 @@
                 <button class="jy-zoom-btn" id="jy-video-zoom-btn" title="缩放播放画面">${IC.zoomIn}<span>缩放</span></button>
                 <div class="jy-zoom-pop" id="jy-video-zoom-pop">
                   <div class="jy-zoom-pop-label"><span>画面缩放</span><span id="jy-video-zoom-val">100%</span></div>
-                  <input class="jy-range" id="jy-video-zoom-range" type="range" min="50" max="300" step="1" value="100" title="缩放播放画面">
+                  <div class="jy-video-zoom-track"><input class="jy-range" id="jy-video-zoom-range" type="range" min="50" max="300" step="1" value="100" title="缩放播放画面，点击竖线可吸附到 100%"></div>
                 </div>
               </div>
               <button class="jy-fs-btn" id="jy-fs-btn" title="全屏">${IC.fs}</button>
@@ -1311,7 +1317,7 @@
     if (refs.thumbRange) refs.thumbRange.value = String(val);
     if (save) { try { localStorage.setItem(THUMB_KEY, String(val)); } catch (e) { /* ignore */ } }
   }
-  // 预览图横/竖屏显示切换：竖屏用 9:16 裁切，横屏为默认 16:9
+  // 预览图横/竖屏显示切换：容器固定 3:2，横屏铺满，竖屏在正中显示 9:16；状态写入本地存储，重启后恢复
   const PREVIEW_RATIO_KEY = 'jy_preview_ratio_v1';
   function applyPreviewRatio(ratio, save) {
     const val = ratio === 'portrait' ? 'portrait' : 'landscape';
@@ -1652,7 +1658,20 @@
       });
     }
     if (refs.videoZoomRange) {
-      refs.videoZoomRange.addEventListener('input', () => setVideoZoom(Number(refs.videoZoomRange.value) / 100, null));
+      const ZOOM_SNAP = 8;
+      const nearHundred = (clientX) => {
+        const r = refs.videoZoomRange.getBoundingClientRect();
+        const x = clientX - r.left - 5.5;
+        const val = 50 + x / Math.max(1, r.width - 11) * 250;
+        return Math.abs(val - 100) <= ZOOM_SNAP;
+      };
+      refs.videoZoomRange.addEventListener('pointerdown', (e) => {
+        if (nearHundred(e.clientX)) { e.preventDefault(); setVideoZoom(1, null); }
+      });
+      refs.videoZoomRange.addEventListener('input', () => {
+        const v = Number(refs.videoZoomRange.value);
+        setVideoZoom(Math.abs(v - 100) <= ZOOM_SNAP ? 1 : v / 100, null);
+      });
     }
     if (refs.videoZoomPop) refs.videoZoomPop.addEventListener('wheel', (e) => e.stopPropagation());
     refs.searchInput.addEventListener('keydown', (e) => {
@@ -1731,7 +1750,7 @@
       const card = e.target.closest('.jy-card');
       if (!card) return;
       const i = Number(card.dataset.index);
-      if (i !== state.selected) selectCard(i);
+      if (i !== state.selected) selectCard(i, true);
     });
     refs.grid.addEventListener('click', (e) => {
       const card = e.target.closest('.jy-card');
@@ -1869,7 +1888,7 @@
       card.title = it.title + (it.owner ? '\n' + it.owner : '');
       card.innerHTML = `
         <div class="jy-card-thumb">
-          ${it.cover ? `<img loading="lazy" src="${esc(it.cover)}" alt="">` : ''}
+          <div class="jy-card-media">${it.cover ? `<img loading="lazy" src="${esc(it.cover)}" alt="">` : ''}</div>
           ${it.dur ? `<span class="jy-card-dur">${esc(it.dur)}</span>` : ''}
           <span class="jy-card-add">＋</span>
         </div>
@@ -2057,26 +2076,33 @@
     });
     return out;
   }
+  const warmedCovers = new Set();
   let warmQueue = Promise.resolve();
+  // 封面图严格逐张预热，不并发；返回队列 Promise 供顺序预加载等待
   function warmCovers(items) {
-    const urls = (items || []).slice(0, 16).map((it) => it.cover).filter(Boolean);
-    if (!urls.length) return;
+    const urls = (items || []).slice(0, 16).map((it) => it.cover).filter((u) => u && !warmedCovers.has(u));
+    if (!urls.length) return warmQueue;
     warmQueue = warmQueue.then(async () => {
-      let i = 0;
-      await Promise.all(Array.from({ length: 4 }, async () => {
-        while (i < urls.length) {
+      for (const url of urls) {
+        if (warmedCovers.has(url)) continue;
+        warmedCovers.add(url);
+        await new Promise((resolve) => {
           const im = new Image();
-          im.src = urls[i++];
-        }
-      }));
+          const done = () => { clearTimeout(timer); im.onload = im.onerror = null; resolve(); };
+          const timer = setTimeout(done, 4000);
+          im.onload = done;
+          im.onerror = done;
+          im.src = url;
+        });
+      }
     }).catch(() => {});
+    return warmQueue;
   }
   function cachePartition(key, items) {
     const clean = dedupeItems(items);
     state.partitionCache[key] = clean;
     if (key === 'home') state.homeCards = clean;
-    warmCovers(clean);
-    return clean;
+    return warmCovers(clean);
   }
   async function fetchPartitionBatch(key, refresh) {
     const k = key || 'home';
@@ -2150,7 +2176,7 @@
       if (state.partitionCache.home !== before) return;
       const merged = dedupeItems(before.concat(res.items || []));
       if (merged.length <= (state.partitionCache.home || []).length) return;
-      cachePartition('home', merged);
+      await cachePartition('home', merged);
       if (state.folderKey === 'home' && state.activeTab === 'media' && state.selectToken === token && !state.refreshing) {
         renderPartition('home');
       }
@@ -2254,13 +2280,15 @@
     if (refs.folderTip) refs.folderTip.classList.remove('show');
   }
 
-  function selectCard(i) {
+  function selectCard(i, fromHover) {
     const it = state.gridItems[i];
     if (!it) return;
     state.selected = i;
     refs.grid.querySelectorAll('.jy-card').forEach((el) => el.classList.toggle('selected', Number(el.dataset.index) === i));
     if (state.imported) return;
     if (state.frame) return;
+    // 未播放视频时悬停只切换卡片高亮，播放窗口保持第一个加载的视频预览图不变
+    if (fromHover) return;
     refs.preview.innerHTML = it.cover
       ? `<img class="jy-preview-img" src="${esc(it.cover)}" alt="">`
       : '<div class="jy-preview-empty">暂无预览</div>';
@@ -5087,7 +5115,7 @@
         renderSearch(cards, kw || '搜索');
         setRightTab('text');
       } else {
-        cachePartition('home', cards);
+        await cachePartition('home', cards);
         renderHome(cards);
         setRightTab('text');
         // 后台预加载其余小分区的预览图与播放链接，点击时直接显示缓存
