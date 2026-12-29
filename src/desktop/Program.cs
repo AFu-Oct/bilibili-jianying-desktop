@@ -56,6 +56,7 @@ namespace JianyingSkin
         private bool fsActive;
         private FormWindowState fsPrevState;
         private Rectangle fsPrevBounds;
+        private Rectangle fsPrevMaxBounds;
         private bool fsPrevTopMost;
 
         public MainForm(string[] args)
@@ -166,61 +167,65 @@ namespace JianyingSkin
             }
         }
 
+        // 只允许 B 站域（及命令行显式指定的启动站点）顶层文档向宿主发消息，防止任意页面脚本操作窗口或清除登录态
+        private bool IsAllowedMessageSource(string source)
+        {
+            if (string.IsNullOrEmpty(source)) return false;
+            Uri uri;
+            if (!Uri.TryCreate(source, UriKind.Absolute, out uri)) return false;
+            bool https = string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase);
+            bool http = string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase);
+            if (!https && !http) return false;
+            string host = uri.Host;
+            if (https && (string.Equals(host, "bilibili.com", StringComparison.OrdinalIgnoreCase) ||
+                host.EndsWith(".bilibili.com", StringComparison.OrdinalIgnoreCase))) return true;
+            if (!string.IsNullOrEmpty(startUrl))
+            {
+                Uri start;
+                if (Uri.TryCreate(startUrl, UriKind.Absolute, out start) &&
+                    string.Equals(start.Scheme, uri.Scheme, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(start.Host, host, StringComparison.OrdinalIgnoreCase)) return true;
+            }
+            return false;
+        }
+
         private void OnWebMessageReceived(object sender, CoreWebView2WebMessageReceivedEventArgs e)
         {
+            if (!IsAllowedMessageSource(e.Source)) return;
             string msg = null;
             try { msg = e.TryGetWebMessageAsString(); } catch (Exception) { }
             if (string.IsNullOrEmpty(msg)) return;
-            if (msg.IndexOf("\"jy\":\"win\"", StringComparison.Ordinal) >= 0)
+            Dictionary<string, object> data;
+            try { data = json.Deserialize<Dictionary<string, object>>(msg); }
+            catch (Exception) { return; }
+            if (data == null) return;
+            string jy = GetStr(data, "jy");
+            if (jy == "win")
             {
-                if (msg.IndexOf("\"act\":\"min\"", StringComparison.Ordinal) >= 0)
+                string act = GetStr(data, "act");
+                switch (act)
                 {
-                    WindowState = FormWindowState.Minimized;
-                }
-                else if (msg.IndexOf("\"act\":\"max\"", StringComparison.Ordinal) >= 0)
-                {
-                    ToggleMaximize();
-                }
-                else if (msg.IndexOf("\"act\":\"fs\"", StringComparison.Ordinal) >= 0)
-                {
-                    SetFullscreen(msg.IndexOf("\"on\":true", StringComparison.Ordinal) >= 0);
-                }
-                else if (msg.IndexOf("\"act\":\"drag\"", StringComparison.Ordinal) >= 0)
-                {
-                    StartDrag();
-                }
-                else if (msg.IndexOf("\"act\":\"resize\"", StringComparison.Ordinal) >= 0)
-                {
-                    string dir = "left";
-                    int di = msg.IndexOf("\"dir\":\"", StringComparison.Ordinal);
-                    if (di >= 0)
-                    {
-                        int ds = di + 7;
-                        int de = msg.IndexOf('"', ds);
-                        if (de > ds) dir = msg.Substring(ds, de - ds);
-                    }
-                    StartResize(dir);
-                }
-                else if (msg.IndexOf("\"act\":\"close\"", StringComparison.Ordinal) >= 0)
-                {
-                    Close();
-                }
-                else if (msg.IndexOf("\"act\":\"devtools\"", StringComparison.Ordinal) >= 0)
-                {
-                    OpenDevTools();
-                }
-                else if (msg.IndexOf("\"act\":\"logout\"", StringComparison.Ordinal) >= 0)
-                {
-                    ClearLoginState();
+                    case "min": WindowState = FormWindowState.Minimized; break;
+                    case "max": ToggleMaximize(); break;
+                    case "fs":
+                        object onObj;
+                        bool on = data.TryGetValue("on", out onObj) && onObj != null && Convert.ToBoolean(onObj);
+                        SetFullscreen(on);
+                        break;
+                    case "drag": StartDrag(); break;
+                    case "resize": StartResize(GetStr(data, "dir")); break;
+                    case "close": Close(); break;
+                    case "devtools": OpenDevTools(); break;
+                    case "logout": ClearLoginState(); break;
                 }
             }
-            else if (msg.IndexOf("\"jy\":\"log\"", StringComparison.Ordinal) >= 0)
+            else if (jy == "log")
             {
                 Log("JS " + msg);
             }
-            else if (msg.IndexOf("\"jy\":\"draft\"", StringComparison.Ordinal) >= 0)
+            else if (jy == "draft")
             {
-                HandleDraftMessage(msg);
+                HandleDraftMessage(data);
             }
         }
 
@@ -327,11 +332,8 @@ namespace JianyingSkin
             catch (Exception ex) { Log("draft post error: " + ex.Message); }
         }
 
-        private void HandleDraftMessage(string msg)
+        private void HandleDraftMessage(Dictionary<string, object> req)
         {
-            Dictionary<string, object> req;
-            try { req = json.Deserialize<Dictionary<string, object>>(msg); }
-            catch (Exception ex) { Log("draft msg parse error: " + ex.Message); return; }
             if (req == null) return;
             string act = GetStr(req, "act");
             object idObj;
@@ -418,14 +420,39 @@ namespace JianyingSkin
             }
         }
 
-        // 退出登录：直接清除 WebView2 的全部 Cookie（含 HttpOnly 的 B 站登录 Cookie），再回到首页重新加载
-        private void ClearLoginState()
+        // 退出登录：只清除 WebView2 中 *.bilibili.com 域的 Cookie（含 HttpOnly 登录 Cookie），再回到首页重新加载
+        private async void ClearLoginState()
         {
             try
             {
                 if (core == null) return;
-                core.CookieManager.DeleteAllCookies();
-                Log("logout: cookies cleared");
+                var all = new List<CoreWebView2Cookie>();
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                string[] uris = {
+                    "https://www.bilibili.com/",
+                    "https://passport.bilibili.com/",
+                    "https://account.bilibili.com/"
+                };
+                foreach (string uri in uris)
+                {
+                    foreach (CoreWebView2Cookie c in await core.CookieManager.GetCookiesAsync(uri))
+                    {
+                        string key = (c.Domain ?? "") + "\t" + (c.Name ?? "") + "\t" + (c.Path ?? "");
+                        if (seen.Add(key)) all.Add(c);
+                    }
+                }
+                int removed = 0;
+                foreach (CoreWebView2Cookie c in all)
+                {
+                    string bare = (c.Domain ?? "").TrimStart('.');
+                    if (string.Equals(bare, "bilibili.com", StringComparison.OrdinalIgnoreCase) ||
+                        bare.EndsWith(".bilibili.com", StringComparison.OrdinalIgnoreCase))
+                    {
+                        core.CookieManager.DeleteCookie(c);
+                        removed++;
+                    }
+                }
+                Log("logout: removed " + removed + " bilibili cookies");
                 core.Navigate("https://www.bilibili.com/");
             }
             catch (Exception ex)
@@ -445,6 +472,7 @@ namespace JianyingSkin
                     fsActive = true;
                     fsPrevState = WindowState;
                     fsPrevBounds = Bounds;
+                    fsPrevMaxBounds = MaximizedBounds;
                     fsPrevTopMost = TopMost;
                     Screen scr = Screen.FromHandle(Handle);
                     WindowState = FormWindowState.Normal;
@@ -457,6 +485,7 @@ namespace JianyingSkin
                     if (!fsActive) return;
                     fsActive = false;
                     TopMost = fsPrevTopMost;
+                    MaximizedBounds = fsPrevMaxBounds;
                     if (fsPrevState == FormWindowState.Maximized)
                     {
                         WindowState = FormWindowState.Normal;
