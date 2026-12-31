@@ -85,7 +85,7 @@ console.log('AFTER CUT+PASTE @55:', JSON.stringify(await layout()));
 const repeatState = () => evalJs(`(() => ({
   btn: !!document.querySelector('#jy-tl-repeat-btn'),
   on: document.querySelector('#jy-tl-repeat-btn')?.classList.contains('on'),
-  ghosts: document.querySelectorAll('.jy-ghost-clip').length,
+  ghosts: document.querySelectorAll('.jy-clip[data-repeat]').length,
   marks: document.querySelectorAll('.jy-repeat-mark').length,
   realClips: document.querySelectorAll('.jy-clip').length
 }))()`);

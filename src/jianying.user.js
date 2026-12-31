@@ -112,6 +112,7 @@
     cards: [],
     gridItems: [],
     selected: 0,
+    previewItem: null, // 播放区当前预览图对应的视频；悬停只改 selected 高亮，不改它
     videoData: null,
     videoEl: null,
     playerMounted: false,
@@ -840,11 +841,9 @@
   .jy-clip-disabled { filter: brightness(.4) saturate(.5); opacity: .85; }
   .jy-clip-disabled .jy-clip-label { color: #a0a0a0; }
   .jy-clip-locked { cursor: not-allowed; }
-  /* 自动重复时间线：视觉填充片段，不可选中/拖动，不写入真实轨道数据 */
-  .jy-ghost-clip { position: absolute; top: 3px; bottom: 3px; border-radius: 4px; overflow: hidden; pointer-events: none; opacity: .62; filter: saturate(.72); }
-  .jy-ghost-clip::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(135deg, rgba(255,255,255,.06) 0 6px, transparent 6px 12px); }
+  /* 自动重复时间线：重复片段与真实片段同款可编辑（data-clip 指向原片段，编辑同步回原片段） */
   .jy-repeat-mark { position: absolute; top: 3px; transform: translateX(3px); padding: 0 4px; height: 15px; line-height: 15px; border-radius: 3px; background: rgba(0,193,205,.2); border: 1px solid rgba(0,193,205,.5); color: #6bf4fb; font-size: 9px; white-space: nowrap; pointer-events: none; }
-  .jy-track.hidden .jy-clip, .jy-track.hidden .jy-ghost-clip { filter: brightness(.42) saturate(.6); }
+  .jy-track.hidden .jy-clip { filter: brightness(.42) saturate(.6); }
   .jy-track-lock-overlay { position: absolute; inset: 0; z-index: 4; pointer-events: none; background: repeating-linear-gradient(135deg, rgba(255,255,255,.09) 0 4px, rgba(0,0,0,.28) 4px 8px); }
   .jy-clip-handle { position: absolute; top: 0; bottom: 0; width: 7px; z-index: 5; cursor: ew-resize; }
   .jy-clip-handle.l { left: 0; }
@@ -1276,7 +1275,7 @@
           <div class="jy-left-body">
             <nav class="jy-folders" id="jy-folders"></nav>
             <div class="jy-media">
-              <div class="jy-media-head"><span id="jy-media-title">全部</span><span class="jy-media-count" id="jy-media-count"></span><span class="jy-thumb-ctls"><button class="jy-thumb-btn" id="jy-ratio-btn" title="点击切预览图横竖屏显示"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="7" y="3" width="10" height="18" rx="1.5"/><path d="M3 8v8M21 8v8"/></svg></button><button class="jy-thumb-btn" id="jy-refresh-btn" title="刷新当前小分区的预览视频"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button><span class="jy-thumb-ctl" title="预览图显示数量"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg><input class="jy-range jy-thumb-range jy-count-range" id="jy-cols-range" type="range" min="1" max="100" step="1" value="100" title="预览图显示数量"></span><span class="jy-thumb-ctl" title="调整预览图大小"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="7" height="7" rx="1"/><rect x="14" y="4" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><input class="jy-range jy-thumb-range" id="jy-thumb-range" type="range" min="28" max="160" step="4" value="60" title="调整预览图大小"></span></span></div>
+              <div class="jy-media-head"><span id="jy-media-title">全部</span><span class="jy-media-count" id="jy-media-count"></span><span class="jy-thumb-ctls"><button class="jy-thumb-btn" id="jy-ratio-btn" title="点击切预览图横竖屏显示"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="7" y="3" width="10" height="18" rx="1.5"/><path d="M3 8v8M21 8v8"/></svg></button><button class="jy-thumb-btn" id="jy-refresh-btn" title="刷新当前小分区的预览视频"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button><span class="jy-thumb-ctl" title="预览图显示数量"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg><input class="jy-range jy-thumb-range jy-count-range" id="jy-cols-range" type="range" min="1" max="100" step="1" value="100" title="预览图显示数量"></span><span class="jy-thumb-ctl" title="调整预览图大小"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="7" height="7" rx="1"/><rect x="14" y="4" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><input class="jy-range jy-thumb-range" id="jy-thumb-range" type="range" min="28" max="320" step="4" value="60" title="调整预览图大小"></span></span></div>
               <div class="jy-grid" id="jy-grid"></div>
               <div class="jy-sticker-grid" id="jy-sticker-grid"></div>
               <div class="jy-material-grid" id="jy-material-grid"></div>
@@ -1370,7 +1369,7 @@
           </div>
           <div class="jy-tl-right">
             <button class="jy-tool jy-tool-text" id="jy-tl-save-btn" title="保存时间线（下次打开自动加载）">${IC.save}<span>保存时间线</span></button>
-            <button class="jy-tool jy-tool-text" id="jy-tl-repeat-btn" title="自动重复时间线：在素材末尾按原排布重复填充至视频时长（仅视觉填充，不改动真实片段）">${IC.modeLoop}<span>自动重复时间线</span></button>
+            <button class="jy-tool jy-tool-text" id="jy-tl-repeat-btn" title="自动重复时间线：按原排布循环铺满时间线，重复片段可直接编辑并同步到原片段（关闭即删除，保存仅存原片段）">${IC.modeLoop}<span>自动重复时间线</span></button>
             <button class="jy-tool" id="jy-tl-snap-btn" title="主轨磁吸">${IC.magnet}</button>
             <button class="jy-tool" id="jy-tl-autosnap-btn" title="自动吸附">${IC.link}</button>
             <button class="jy-tool jy-demo" title="预览轴">${IC.eye}</button>
@@ -1596,7 +1595,7 @@
   const THUMB_KEY = 'jy_thumb_w_v1';
   const PREVIEW_PCT_KEY = 'jy_preview_pct_v1';
   function applyThumbSize(w, save) {
-    const val = clampNum(Math.round(Number(w) || 60), 28, 160);
+    const val = clampNum(Math.round(Number(w) || 60), 28, 320);
     state.thumbW = val;
     if (refs.root) refs.root.style.setProperty('--jy-thumb-w', val + 'px');
     if (refs.thumbRange) refs.thumbRange.value = String(val);
@@ -2841,8 +2840,9 @@
     state.selected = i;
     refs.grid.querySelectorAll('.jy-card').forEach((el) => el.classList.toggle('selected', Number(el.dataset.index) === i));
     if (state.frame) return;
-    // 未播放视频时悬停只切换卡片高亮，播放窗口保持第一个加载的视频预览图不变
+    // 未播放视频时悬停只切换卡片高亮，播放窗口保持当前预览图不变；播放也以预览图为准
     if (fromHover) return;
+    state.previewItem = it;
     refs.preview.innerHTML = it.cover
       ? `<img class="jy-preview-img" src="${esc(it.cover)}" alt="">`
       : '<div class="jy-preview-empty">暂无预览</div>';
@@ -3853,17 +3853,18 @@
       `<div class="jy-tl-tab${d.id === t.activeId ? ' active' : ''}" data-doc="${esc(d.id)}" title="${esc(d.name)}"><span>${esc(d.name)}</span><span class="jy-tl-tab-x" data-close="${esc(d.id)}" title="删除时间线">×</span></div>`
     ).join('') + '<button class="jy-tl-tab-more" id="jy-tl-tab-more" title="时间线菜单">≡</button>';
   }
-  function tlClipHtml(c, track, ghost, ghostStart, ghostDur) {
+  // repeat=true 表示自动重复生成的片段：外观与交互同真实片段，data-clip 指向原片段 id，编辑同步回原片段
+  function tlClipHtml(c, track, repeat, repeatStart, repeatDur, repeatCycle) {
     const kind = c.kind;
     const isMaterial = kind === 'video' && !!c.materialSrc;
     const isSolid = kind === 'video' && !!c.solidColor;
-    const st = ghost ? ghostStart : c.start;
-    const dur = ghost ? ghostDur : c.dur;
-    const cls = (ghost ? 'jy-ghost-clip' : 'jy-clip') + ' jy-clip-' + kind + (isMaterial ? ' jy-clip-material' : '') + (isSolid ? ' jy-clip-solid' : '') + (c.tfxSrc ? ' jy-clip-tfx' : '') + (c.textLike ? ' jy-clip-text' : '') + (c.disabled ? ' jy-clip-disabled' : '') +
-      (ghost ? '' : (track.locked ? ' jy-clip-locked' : '') + (state.tl.selection.includes(c.id) ? ' jy-clip-selected' : ''));
+    const st = repeat ? repeatStart : c.start;
+    const dur = repeat ? repeatDur : c.dur;
+    const cls = 'jy-clip jy-clip-' + kind + (isMaterial ? ' jy-clip-material' : '') + (isSolid ? ' jy-clip-solid' : '') + (c.tfxSrc ? ' jy-clip-tfx' : '') + (c.textLike ? ' jy-clip-text' : '') + (c.disabled ? ' jy-clip-disabled' : '') +
+      (track.locked ? ' jy-clip-locked' : '') + (state.tl.selection.includes(c.id) ? ' jy-clip-selected' : '');
     const style = isSolid ? ` style="background-color:${esc(c.solidColor)};border-color:${esc(c.solidColor)}"`
       : (isMaterial ? ` style="background-image:url('${esc(c.materialSrc)}')"` : (kind === 'video' ? ` style="background-color:${esc(c.color)}"` : ''));
-    const title = ghost ? '' : esc(c.label + '\n' + fmtTC(c.start) + ' - ' + fmtTC(c.start + c.dur) + (c.disabled ? '\n（已停用）' : ''));
+    const title = esc(c.label + '\n' + fmtTC(st) + ' - ' + fmtTC(st + dur) + (c.disabled ? '\n（已停用）' : '') + (repeat ? '\n（重复片段，编辑同步到原片段）' : ''));
     let body = '';
     if (kind === 'audio') {
       const wpx = Math.max(40, dur * (state.tl.pps || 1));
@@ -3877,17 +3878,17 @@
     } else {
       body = `<span class="jy-clip-label">${esc(c.label)}</span>`;
     }
-    return `<div class="${cls}" data-start="${st.toFixed(3)}" data-dur="${dur.toFixed(3)}"${ghost ? '' : ` data-clip="${esc(c.id)}" title="${title}"`}${style}>${body}` +
-      (ghost || track.locked ? '' : '<span class="jy-clip-handle l" data-trim="l"></span><span class="jy-clip-handle r" data-trim="r"></span>') +
+    return `<div class="${cls}" data-start="${st.toFixed(3)}" data-dur="${dur.toFixed(3)}" data-clip="${esc(c.id)}"${repeat ? ` data-repeat="${repeatCycle}"` : ''} title="${title}"${style}>${body}` +
+      (track.locked ? '' : '<span class="jy-clip-handle l" data-trim="l"></span><span class="jy-clip-handle r" data-trim="r"></span>') +
       '</div>';
   }
-  // 自动重复时间线：以所有真实片段的结束点为一轮，按原轨道与原相对位置循环铺到时间线末尾
+  // 自动重复时间线：以所有原片段的结束点为一轮，按原轨道与原相对位置循环铺到时间线末尾（不写入轨道数据）
   function tlRepeatCycle(d) {
     let end = 0;
     d.tracks.forEach((tr) => tr.clips.forEach((c) => { end = Math.max(end, c.start + c.dur); }));
     return end;
   }
-  function tlGhostHtml(tr, cycle, extent) {
+  function tlRepeatHtml(tr, cycle, extent) {
     if (!cycle || cycle < 0.05 || !tr.clips.length) return '';
     let html = '';
     let count = 0;
@@ -3898,7 +3899,7 @@
         if (st >= extent - 0.05) continue;
         const dur = Math.min(c.dur, extent - st);
         if (dur < 0.05) continue;
-        html += tlClipHtml(c, tr, true, st, dur);
+        html += tlClipHtml(c, tr, true, st, dur, k);
         if (++count >= 2000) break;
       }
     }
@@ -3911,7 +3912,8 @@
       `<span class="jy-transition-icon">${IC.split}</span><span class="jy-transition-label">${esc(label)}</span>` +
       '<span class="jy-clip-handle l" data-trim="l"></span><span class="jy-clip-handle r" data-trim="r"></span></div>';
   }
-  function tlRenderTracks() {
+  // skipLayout=true 用于修边实时刷新：由调用方紧接着 tlLayout(true) 保持像素比例与画布长度
+  function tlRenderTracks(skipLayout) {
     if (!refs.tracks) return;
     const d = tlDoc();
     if (!d.tracks.length) {
@@ -3934,13 +3936,13 @@
       const hint = tr.isMain && !tr.clips.length ? '<span class="jy-lane-empty">把素材拖到主轨，开启「主轨磁吸」会自动紧挨排列</span>' : '';
       const lane = `<div class="jy-track-lane" data-track="${esc(tr.id)}" data-kind="${esc(tr.kind)}">` +
         hint + tr.clips.map((c) => tlClipHtml(c, tr)).join('') +
-        (cycle ? tlGhostHtml(tr, cycle, extent) : '') +
+        (cycle ? tlRepeatHtml(tr, cycle, extent) : '') +
         d.transitions.filter((x) => x.trackId === tr.id).map(tlTransitionHtml).join('') +
         (tr.locked ? '<div class="jy-track-lock-overlay"></div>' : '') +
         '</div>';
       return `<div class="${cls}" data-track="${esc(tr.id)}" style="height:${tr.height}px">${head}${lane}</div>`;
     }).join('');
-    tlLayout();
+    if (!skipLayout) tlLayout();
   }
   function laneViewportWidth() {
     const w = refs.tlScroll ? refs.tlScroll.clientWidth : 0;
@@ -3990,7 +3992,7 @@
     }
     // 片段
     if (refs.tracks) {
-      refs.tracks.querySelectorAll('.jy-clip, .jy-ghost-clip').forEach((el) => {
+      refs.tracks.querySelectorAll('.jy-clip').forEach((el) => {
         const start = Number(el.dataset.start || 0);
         const dur = Number(el.dataset.dur || 0);
         el.style.left = (start * pps).toFixed(1) + 'px';
@@ -4138,6 +4140,19 @@
     if (v && dur) v.currentTime = Math.max(0, Math.min(dur - 0.05, (state.tl.playhead / total) * dur));
     tlSyncPlayhead();
   }
+  // 暂停后继续播放时：若预览轴不在可视区，横向滚动时间线让预览轴居中；
+  // 当前缩放下滚不到中心（0 刻度或末端顶到边界）时钳在边界，不强行居中、不改变播放时间
+  function tlEnsurePlayheadVisible() {
+    const sc = refs.tlScroll;
+    if (!sc) return;
+    tlSyncPlayhead();
+    const view = laneViewportWidth();
+    const x = state.tl.playhead * (state.tl.pps || 1);
+    const left = sc.scrollLeft;
+    if (x >= left + 1 && x <= left + view - 1) return;
+    const maxScroll = Math.max(0, sc.scrollWidth - sc.clientWidth);
+    sc.scrollLeft = Math.max(0, Math.min(maxScroll, x - view / 2));
+  }
   function tick() {
     if (state.mode === 'video') {
       const v = getVideoEl();
@@ -4176,12 +4191,13 @@
       if (v.paused) { const p = v.play(); if (p && p.catch) p.catch(() => {}); }
       else v.pause();
     } else {
-      const it = state.gridItems[state.selected];
+      // 播放以播放区当前预览图为准，忽略鼠标悬停造成的卡片高亮变化
+      const it = state.previewItem || state.gridItems[state.selected];
       if (it && it.href) openVideo(it.href, { item: it });
     }
   }
   function tlSetSelection(ids) {
-    state.tl.selection = ids.slice();
+    state.tl.selection = Array.from(new Set(ids));
     state.tl.selectedTransitionId = '';
     refs.tracks.querySelectorAll('.jy-clip').forEach((el) => {
       el.classList.toggle('jy-clip-selected', state.tl.selection.includes(el.dataset.clip));
@@ -4189,20 +4205,32 @@
     refs.tracks.querySelectorAll('.jy-transition').forEach((el) => el.classList.remove('jy-transition-selected'));
     tlUpdateToolbar();
   }
+  // 重复片段上的分割/Q/W 剪辑：把播放头换算回原片段的本地时间，改动同步到原片段及所有重复片段
+  function tlLocalSplitTime(clip, t) {
+    if (!state.tl.autoRepeat) return t;
+    const cycle = tlRepeatCycle(tlDoc());
+    if (cycle < 0.05) return t;
+    if (t >= clip.start && t <= clip.start + clip.dur) return t;
+    const k = Math.round((t - clip.start) / cycle);
+    if (k < 1) return t;
+    const local = t - k * cycle;
+    return local >= clip.start && local <= clip.start + clip.dur ? local : t;
+  }
   function tlSplit() {
     const t = state.tl.playhead;
     const d = tlDoc();
     const targets = tlVisibleSelection();
     const list = targets.length ? targets : d.tracks.flatMap((tr) => tr.locked ? [] : tr.clips
-      .filter((c) => t > c.start + TL_MIN_DUR && t < c.start + c.dur - TL_MIN_DUR)
+      .filter((c) => { const tt = tlLocalSplitTime(c, t); return tt > c.start + TL_MIN_DUR && tt < c.start + c.dur - TL_MIN_DUR; })
       .map((c) => ({ clip: c, track: tr })));
     if (!list.length) { toast('请把播放头移到素材内部，或先选中素材再分割'); return; }
     tlPushUndo();
     const newIds = [];
     list.forEach(({ clip, track }) => {
-      if (t <= clip.start + TL_MIN_DUR || t >= clip.start + clip.dur - TL_MIN_DUR) return;
-      const right = { ...clip, id: tlUid('clip'), start: t, dur: clip.start + clip.dur - t };
-      clip.dur = t - clip.start;
+      const tt = tlLocalSplitTime(clip, t);
+      if (tt <= clip.start + TL_MIN_DUR || tt >= clip.start + clip.dur - TL_MIN_DUR) return;
+      const right = { ...clip, id: tlUid('clip'), start: tt, dur: clip.start + clip.dur - tt };
+      clip.dur = tt - clip.start;
       track.clips.push(right);
       track.clips.sort((a, b) => a.start - b.start);
       newIds.push(right.id);
@@ -4214,12 +4242,12 @@
   }
   // Q 向左剪辑：删掉预览轴左侧部分，保留预览轴右侧；W 向右剪辑：删掉预览轴右侧部分，保留预览轴左侧
   function tlTrimToPlayhead(dir) {
-    const t = state.tl.playhead;
     const targets = tlVisibleSelection();
     if (!targets.length) { toast('请先选中要剪辑的素材'); return; }
     let changed = 0;
     tlPushUndo();
     targets.forEach(({ clip }) => {
+      const t = tlLocalSplitTime(clip, state.tl.playhead);
       const end = clip.start + clip.dur;
       if (t <= clip.start + TL_MIN_DUR || t >= end - TL_MIN_DUR) return;
       if (dir === 'left') {
@@ -4670,29 +4698,62 @@
       const tab = e.target.closest('.jy-tl-tab');
       if (tab) tlSwitchDoc(tab.dataset.doc);
     });
+    refs.tlTabs.addEventListener('contextmenu', (e) => {
+      const tab = e.target.closest('.jy-tl-tab');
+      if (!tab) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (state.tl.activeId !== tab.dataset.doc) tlSwitchDoc(tab.dataset.doc);
+      tlOpenDocMenu(e.clientX, e.clientY, tab.dataset.doc, true);
+    });
     refs.tlTabs.addEventListener('dblclick', (e) => {
       const tab = e.target.closest('.jy-tl-tab');
       if (!tab) return;
-      const name = prompt('重命名时间线', tlDoc().name);
-      if (name) tlRenameDoc(tab.dataset.doc, name);
+      tlRenameDocPrompt(tab.dataset.doc);
     });
   }
-  function tlOpenDocMenu(x, y) {
+  function tlRenameDocPrompt(id) {
+    const d = state.tl.docs.find((x) => x.id === id);
+    if (!d) return;
+    openModal(`
+      <div class="jy-dlg-head"><span>重命名时间线</span><button class="jy-dlg-x" data-close>×</button></div>
+      <div class="jy-dlg-row"><span class="jy-dlg-label">名称</span><input class="jy-field" id="jy-tl-rename-input" type="text" maxlength="24" value="${esc(d.name)}"></div>
+      <div class="jy-dlg-foot"><span class="jy-dlg-status">最多 24 个字</span><button class="jy-btn-main" id="jy-tl-rename-ok">确定</button></div>
+    `);
+    const input = refs.modalHost.querySelector('#jy-tl-rename-input');
+    const ok = refs.modalHost.querySelector('#jy-tl-rename-ok');
+    const go = () => { const v = input.value.trim(); if (v) tlRenameDoc(id, v); closeModal(); };
+    ok.addEventListener('click', go);
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') go();
+      else if (e.key === 'Escape') closeModal();
+    });
+    input.focus();
+    input.select();
+  }
+  function tlOpenDocMenu(x, y, docId, fromTab) {
     tlCloseMenu();
-    const d = tlDoc();
+    const d = docId ? state.tl.docs.find((x) => x.id === docId) : tlDoc();
+    if (!d) return;
     const m = document.createElement('div');
     m.className = 'jy-tl-menu';
-    m.innerHTML = `<button data-m="rename">重命名「${esc(d.name)}」</button>` +
-      '<button data-m="clone">复制当前时间线</button>' +
-      '<button data-m="new">新建空白时间线</button>' +
-      '<button data-m="delete">删除当前时间线</button>';
+    if (fromTab) {
+      m.innerHTML = '<button data-m="clone">复制</button>' +
+        '<button data-m="rename">重命名</button>' +
+        `<button data-m="delete"${state.tl.docs.length <= 1 ? ' disabled' : ''}>删除</button>`;
+    } else {
+      m.innerHTML = `<button data-m="rename">重命名「${esc(d.name)}」</button>` +
+        '<button data-m="clone">复制当前时间线</button>' +
+        '<button data-m="new">新建空白时间线</button>' +
+        '<button data-m="delete">删除当前时间线</button>';
+    }
     tlPlaceMenu(m, x, y);
     m.addEventListener('click', (e) => {
       const b = e.target.closest('[data-m]');
-      if (!b) return;
+      if (!b || b.disabled) return;
       const act = b.dataset.m;
       tlCloseMenu();
-      if (act === 'rename') { const n = prompt('重命名时间线', d.name); if (n) tlRenameDoc(d.id, n); }
+      if (act === 'rename') tlRenameDocPrompt(d.id);
       else if (act === 'clone') tlCloneDoc(d.id);
       else if (act === 'new') tlAddDoc();
       else if (act === 'delete') tlDeleteDoc(d.id);
@@ -4843,9 +4904,10 @@
         if (!found || found.track.locked) return;
         if (trim) {
           tlPushUndo();
+          tlDragExtent = tlExtent(); // 修边期间冻结画布长度，松手 tlRender 再统一重算
           state.tl.drag = {
             type: 'trim-' + trim.dataset.trim, el: clipEl, clip: found.clip, track: found.track,
-            sx: e.clientX, origStart: found.clip.start, origDur: found.clip.dur, maxEnd: tlExtent()
+            sx: e.clientX, origStart: found.clip.start, origDur: found.clip.dur, maxEnd: tlDragExtent
           };
           return;
         }
@@ -4860,11 +4922,14 @@
         if (!items.length) return;
         tlPushUndo();
         // 浮层跟随鼠标，脱离轨道 overflow:hidden，拖动时不会被相邻轨道边缘遮挡
+        // 拖的是重复片段时浮层取自当前点击的重复片段，隐藏该原片段的所有副本
+        const clickedById = new Map([[found.clip.id, clipEl]]);
         const floats = [];
         items.forEach(({ clip }) => {
-          const el = refs.tracks.querySelector('.jy-clip[data-clip="' + clip.id + '"]');
+          const els = refs.tracks.querySelectorAll('.jy-clip[data-clip="' + clip.id + '"]');
+          const el = clickedById.get(clip.id) || els[0];
           if (!el) return;
-          el.classList.add('jy-clip-dragging');
+          els.forEach((x) => x.classList.add('jy-clip-dragging'));
           const r = el.getBoundingClientRect();
           const f = document.createElement('div');
           f.className = el.className.replace(/\bjy-clip-dragging\b/, '').replace(/\bjy-clip-selected\b/, '') + ' jy-clip-float';
@@ -4879,7 +4944,7 @@
           type: 'move', sx: e.clientX, sy: e.clientY, floats,
           items: items.map(({ clip, track }) => ({
             id: clip.id, start: clip.start, dur: clip.dur, kind: clip.kind, trackId: track.id,
-            el: refs.tracks.querySelector('.jy-clip[data-clip="' + clip.id + '"]')
+            el: clickedById.get(clip.id) || refs.tracks.querySelector('.jy-clip[data-clip="' + clip.id + '"]')
           })),
           lead: items[0].clip.id
         };
@@ -4929,12 +4994,10 @@
         const rightClip = others.filter((c) => c.start >= origEnd - 1e-4)
           .reduce((m, c) => Math.min(m, c.start), Infinity);
         if (dg.type === 'trim-l') {
-          // 缩短：画布长度冻结，松手后统一重算
+          // 缩短/拉左：画布长度冻结，松手后统一重算
           const ns = Math.max(leftBound, Math.min(dg.origStart + dg.origDur - TL_MIN_DUR, dg.origStart + delta));
           dg.clip.start = ns;
           dg.clip.dur = dg.origDur + (dg.origStart - ns);
-          dg.el.style.left = (ns * pps).toFixed(1) + 'px';
-          dg.el.style.width = (dg.clip.dur * pps).toFixed(1) + 'px';
         } else {
           // 拉长：一旦片段右缘逼近当前画布右边界，就即时向右扩展画布/标尺（pps 保持不变），可连续一直拉长
           const rawEnd = dg.origStart + Math.max(TL_MIN_DUR, dg.origDur + delta);
@@ -4942,20 +5005,14 @@
           const canvasPx = refs.tlContent ? Math.max(laneViewportWidth(), refs.tlContent.getBoundingClientRect().width - TL_HEAD_W) : laneViewportWidth();
           if (desiredEnd * pps > canvasPx - 60) {
             tlDragExtent = Math.max(desiredEnd + Math.max(12, desiredEnd * 0.12), desiredEnd + 220 / pps);
-            tlLayout(true);
           }
           const rightBound = Math.min(rightClip, tlExtent());
           const nd = Math.max(TL_MIN_DUR, Math.min(rightBound - dg.origStart, desiredEnd - dg.origStart));
           dg.clip.dur = nd;
-          dg.el.style.width = (nd * pps).toFixed(1) + 'px';
         }
-        if (dg.clip.kind === 'audio') {
-          const wpx = Math.max(40, dg.clip.dur * pps);
-          const svg = dg.el.querySelector('.jy-wave');
-          const path = svg && svg.querySelector('path');
-          if (svg) svg.setAttribute('viewBox', '0 0 ' + wpx.toFixed(1) + ' 100');
-          if (path) path.setAttribute('d', audioWavePath(dg.clip.waveSeed || 42, dg.clip.waveKind || 'sfx', wpx, dg.clip.waveDur || dg.clip.dur));
-        }
+        // 改动写回原片段后重渲染全部轨道与重复片段，保证所有副本同步、音频波形按真实宽度重算
+        tlRenderTracks(true);
+        tlLayout(true);
       } else if (dg.type === 'trs-move' || dg.type === 'trs-l' || dg.type === 'trs-r') {
         const delta = (e.clientX - dg.sx) / pps;
         if (dg.type === 'trs-move') {
@@ -5004,7 +5061,7 @@
       if (dg.type === 'move') {
         if (dg.floats) dg.floats.forEach((f) => f.el.remove());
         dg.items.forEach((it) => {
-          if (it.el) it.el.classList.remove('jy-clip-dragging');
+          refs.tracks.querySelectorAll('.jy-clip[data-clip="' + it.id + '"]').forEach((el) => el.classList.remove('jy-clip-dragging'));
         });
         tlDropFeedbackClear();
         const lead = dg.items.find((x) => x.id === dg.lead);
@@ -5076,7 +5133,7 @@
     if (refs.tlRepeatBtn) refs.tlRepeatBtn.addEventListener('click', () => {
       state.tl.autoRepeat = !state.tl.autoRepeat;
       tlRender();
-      toast(state.tl.autoRepeat ? '已开启自动重复时间线（仅视觉填充，不改动真实片段）' : '已关闭自动重复时间线');
+      toast(state.tl.autoRepeat ? '已开启自动重复时间线（重复片段可直接编辑，改动同步到原片段）' : '已关闭自动重复时间线（已删除重复片段）');
     });
     if (refs.tlToolsEl) refs.tlToolsEl.addEventListener('click', (e) => {
       const b = e.target.closest('[data-act]');
@@ -5154,7 +5211,7 @@
     v.dataset.jyBound = '1';
     v.addEventListener('timeupdate', tick);
     v.addEventListener('durationchange', tick);
-    v.addEventListener('play', () => setPlayIcon(true));
+    v.addEventListener('play', () => { setPlayIcon(true); tlEnsurePlayheadVisible(); });
     v.addEventListener('pause', () => setPlayIcon(false));
     v.addEventListener('ended', onVideoEnded);
     tick();
@@ -5219,6 +5276,7 @@
         const w = frameWin();
         if (w && w.__jyFrame) { try { w.__jyFrame.play(); } catch (e) { /* ignore */ } }
       } else if (refs.preview) {
+        state.previewItem = null;
         refs.preview.innerHTML = '<div class="jy-preview-empty">视频加载超时，请重试</div>';
       }
       toast('视频加载超时，请重试');
@@ -5888,13 +5946,13 @@
         <div><b>监视器</b>：只显示视频画面；观看人数、弹幕开关、弹幕输入和全屏都在画面下方的控制栏，底部播放键与时间码同步。</div>
         <div><b>模块大小</b>：拖动模块之间的分隔缝隙可调整大小（左栏 / 播放窗口 / 右栏宽度、时间线高度），其余模块自动补位；双击分隔条恢复默认大小，大小会自动记住。</div>
         <div><b>右侧面板</b>：第一个「文本」是文字属性面板（字体、字号、样式、预设样式、位置大小等）；第二个「评论」显示真实评论，下滑到底自动加载更多，输入框发送的内容会作为真实评论提交到 B 站。</div>
-        <div><b>时间线</b>：两条文本轨、紫色滤镜轨、主视频轨和三条音频轨（人声、背景音乐、音效），音频波形自动生成；主轨点击其他片段可切换视频，点击标尺或当前片段可跳转进度。</div>
+        <div><b>时间线</b>：两条文本轨、紫色滤镜轨、主视频轨和三条音频轨（人声、背景音乐、音效），音频波形自动生成；主轨点击其他片段可切换视频，点击标尺或当前片段可跳转进度。「自动重复时间线」生成的重复片段可像正常片段一样选中/拖动/修边/分割/删除，改动同步回原片段，关闭即删除，保存只保存原片段。暂停后按空格继续播放，若预览轴不在可视区，时间线自动滚到预览轴居中（受边界限制时贴住 0 刻度或末端）。</div>
         <div><b>时间线缩放</b>：拖动时间线右侧的缩放滑块，或在时间线区域按住 <code>Ctrl</code> 滚动鼠标滚轮。</div>
         <div><b>导入时间线</b>：点击时间线工具栏的「导入时间线」，可从本机剪映草稿列表选择草稿，或手动选择草稿文件夹里的 <code>draft_content.json</code>；只替换时间线显示（轨道、片段、文字、时长按草稿显示），播放仍是当前视频，时间线结尾自动循环，视频片段画面取自当前视频，点「切回演示」恢复原演示时间线。</div>
         <div><b>轨道高度</b>：把鼠标放在左侧轨道头下边缘（两条轨道交界处），按住上下拖动可调整该轨道高度。</div>
         <div><b>登录</b>：顶栏右上角「登录」按钮会打开 B 站官方扫码登录页；登录后点击头像 →「退出登录」会直接清除本地登录 Cookie 并返回首页，不再跳转官网账号页。</div>
         <div><b>播放模式</b>：监视器控制栏静音按钮左边的模式按钮可循环切换「循环（单曲）/ 顺序 / 随机 / 停止」；顺序与随机只从当前小分区的视频里连播，播完不会串到 B 站相关推荐。</div>
-        <div><b>快捷键</b>：左上角菜单「快捷键方式」可选 Premiere Pro（分割 <code>Ctrl+K</code>，默认）或 Final Cut Pro X（分割 <code>Ctrl+B</code>）；复制 <code>Ctrl+C</code>、剪切 <code>Ctrl+X</code>、粘贴 <code>Ctrl+V</code>（多选片段保持原相对排布）、原地复制 <code>Ctrl+D</code>、删除 <code>Delete</code>、撤销重做 <code>Ctrl+Z / Ctrl+Shift+Z</code>；选中素材后 <code>Q</code> 向左剪辑（删掉预览轴左侧，保留右侧）、<code>W</code> 向右剪辑（删掉预览轴右侧，保留左侧）；<code>Alt+Shift+D</code> 运行诊断；播放页按空格键播放 / 暂停。${DESKTOP ? '桌面调试版：<code>F12</code> 打开开发者工具；顶栏可拖动窗口、双击最大化，右上角为真实窗口控制按钮。' : ''}</div>
+        <div><b>快捷键</b>：左上角菜单「快捷键方式」可选 Premiere Pro（分割 <code>Ctrl+K</code>，默认）或 Final Cut Pro X（分割 <code>Ctrl+B</code>）；全选 <code>Ctrl+A</code>、复制 <code>Ctrl+C</code>、剪切 <code>Ctrl+X</code>、粘贴 <code>Ctrl+V</code>（多选片段保持原相对排布）、原地复制 <code>Ctrl+D</code>、删除 <code>Delete</code>、撤销重做 <code>Ctrl+Z / Ctrl+Shift+Z</code>；选中素材后 <code>Q</code> 向左剪辑（删掉预览轴左侧，保留右侧）、<code>W</code> 向右剪辑（删掉预览轴右侧，保留左侧）；<code>Alt+Shift+D</code> 运行诊断；播放页按空格键播放 / 暂停。${DESKTOP ? '桌面调试版：<code>F12</code> 打开开发者工具；顶栏可拖动窗口、双击最大化，右上角为真实窗口控制按钮。' : ''}</div>
         <div class="jy-note">说明：本皮肤只改变页面外观；发送评论、弹幕会作用于你的真实 B 站账号。皮肤不读取 Cookie、不调用 B 站签名接口，也不绕过验证码：搜索、热门、相关推荐、评论都取自同一页面里 B 站原生页面的显示内容。</div>
       </div>
     `);
