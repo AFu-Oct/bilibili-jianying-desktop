@@ -1,48 +1,59 @@
-# 贴纸图标资源（192 个通用矢量图标）
+# 哔剪
 
-## 运行
-直接双击 `index.html`，或本地起服务：`python -m http.server 8000` 后访问 `http://localhost:8000/`。
-sprite 已内联进页面，`file://` 下无需担心 `<use>` 跨域问题。
+B 站桌面客户端（Windows · WebView2），界面带可视化剪辑时间线：左边分区素材与封面预览、中间播放窗口、右边评论区、底部多轨时间线；切换分区、切换视频全程不刷新整页。
 
-## 目录
-- `assets/icons/icons.svg`：192 个 `<symbol>` 合并的 SVG sprite（viewBox 均为 `0 0 100 100`）
-- `assets/icons/manifest.json`：id、来源图、行列、主色、尺寸
-- `scripts/build_icons.py`：从 `贴纸/` 裁剪、矢量化、合并 sprite，并统计 WebP 对比体积
-- `scripts/gen_pages.py`：生成 `index.html` 与 `README.md`
-- `scripts/inject_stickers.py`：把 sprite 注入 `src/bijian.user.js`，然后 `python build_desktop.py` 重编译
+> 仅保留桌面版，不再提供浏览器扩展 / 脚本版本。时间线只做视觉剪辑效果，不修改正在播放的视频内容。
 
-## 排列规则
-图标固定尺寸，不随窗口拉伸；列数 = `floor((容器宽 - 内边距) / (图标宽 + 间距))`，行数 = `floor((容器高 - 内边距) / (图标高 + 间距))`。窗口变宽自动多列，变窄自动少列，超出部分滚动。
-第一个小分区「🎨 水墨国风」固定 192 个、固定顺序；点击其余小分区每次随机显示 25–192 个并重新随机排列。
+## 下载使用
 
-## 素材大分区（口播 / 产品 / 空镜）
-- 三张 8×8 实景精灵图各裁成 64 格，缩至 112×112 WebP（质量 74），共 192 张，合计 450 KB，内联进 JS 约 600 KB。
-- 每个小分区固定 64 张、顺序固定不随机；拖到时间线会进入视频轨，从前往后重复平铺，带蓝绿边缘（`#0d5a63 / #1f8e98`）。
-- 资源：`assets/materials/manifest.json`、`assets/materials/materials-data.json`
-- 脚本：`scripts/build_materials.py` → `scripts/inject_materials.py` → `python build_desktop.py`
+前往 [Releases](../../releases) 下载最新版压缩包（`Bijian-v版本号-win-x64.zip`），解压后双击 `哔剪.exe` 即可。
 
-## 文本大分区（24 个小分区）
-- `贴纸/新建文件夹/` 里的 5 张文字精灵图（`hua_8x8_v1.jpg` 8×8、`q1~q4.jpg` 各 4×4）裁成 128 个透明文字图标，统一 `viewBox="0 0 100 100"`。
-- 发光文字矢量化会糊成色块且体积更大（SVG 1012 KB vs WebP 550 KB），因此采用 100×100 WebP（质量 74），内联约 721 KB。
-- 小分区 24 个，版权形象已改名（小熊虫→萌系小熊、小刘鸭→可爱鸭子、艾丝乐小兔→软萌小兔、小猪菊苣→粉红小猪、hajimi→搞怪表情）；首个「🧡 我的」固定 128 张顺序排列，其余点击随机显示 25–128 张并重新洗牌。
-- 拖拽到时间线进入贴纸轨，与「贴纸」大分区同规则。
-- 资源：`assets/text-icons/manifest.json`、`assets/text-icons/text-data.json`、`assets/text-icons/text-icons.svg`（矢量化对比用）
-- 脚本：`scripts/build_text_icons.py` → `scripts/inject_text_icons.py` → `python build_desktop.py`
+- 系统要求：Windows 10 / 11 x64，自带 Microsoft Edge WebView2 运行时（一般已自带）。
+- 首次打开为未登录状态；需要看评论、发评论、发弹幕时点顶栏右上角「登录」，在打开的 B 站登录页扫码登录，登录后自动回到哔剪界面；不想登录时点登录页右上角「× 关闭登录页」即可返回首页。
+- 退出登录：点顶栏右上角头像 →「退出登录」，直接清除本地登录 Cookie 并返回首页。
+- 恢复初始设置：左上角「菜单 → 恢复初始设置」，确认后清除登录信息、时间线与全部界面记忆，恢复到刚安装时的状态。
 
-## 转场 / 特效 / 滤镜大分区（各 56 张）
-- 三张 8 列 × 7 行精灵图（`transition_8x8.jpg`、`effect_8x8.jpg`、`filter_8x8.jpg`），按逐图拟合的网格裁切并多切掉底部文字带与右下角水印，缩至 112×112 WebP（质量 74），168 张合计 291.7 KB，内联约 405 KB。
-- 小分区：转场 17 个、特效 23 个、滤镜 17 个，emoji + 文字；首个分区固定 56 张原顺序，其余点击随机 25–56 张并洗牌。
-- 拖放：转场沿用接缝转场（拖到视频轨两个片段接缝处）；特效、滤镜生成独立轨片段，带对应图标与编号。
-- 轨道片段背景色（仅影响轨道片段）：滤镜 `#47418b`、特效 `#744a82`、贴纸 `#d69329`、文字 `#9c4937`。
-- 资源：`assets/tfx/manifest.json`、`assets/tfx/tfx-data.json`
-- 脚本：`scripts/build_tfx.py` → `scripts/inject_tfx.py` → `python build_desktop.py`
+## 主要功能
 
-## 新增 / 修改图标
-1. 把新精灵图放进 `贴纸/`（或调整 `scripts/build_icons.py` 的 `ROWS/COLS` 网格）。
-2. 运行 `C:\Users\Administrator\AppData\Local\Programs\Python\Python314\python.exe scripts/build_icons.py`
-3. 运行 `python scripts/gen_pages.py` 更新展示页。
-4. 运行 `python scripts/inject_stickers.py` 同步到桌面版源码，再运行 `python build_desktop.py` 重编译。
+- **分区素材**：热门、收藏、素材（口播 / 产品 / 空镜）、音乐（音效 + 21 个音乐小分区）、文本、贴纸、特效、转场、滤镜；小分区预览图后台预加载并缓存固定，只有点「刷新」才换一批；横竖屏按钮切换 16:9 / 9:16 裁切显示。
+- **播放区**：点击素材卡片或主轨片段直接切换视频；缩放滑块（100% 有刻度吸附）、静音按钮与「启动后静音」、`` ` `` / `~` 切换全屏（Esc 退出）。
+- **可调布局**：拖动模块分隔缝隙调整左栏 / 播放窗口 / 右栏宽度与时间线高度，双击分隔条恢复默认，大小自动记住。
+- **时间线**：多标签页（新建、右键复制 / 重命名 / 删除）、空时间线自带主轨、主轨上方只能放非音频素材、主轨下方只能放音频素材；拖动 / 追加素材、跨轨拖动、主轨磁吸、自动吸附、自动重复时间线、转场接缝、贴纸 / 文本 / 特效 / 滤镜独立轨片段；分割、Q/W 剪辑、修边、停用 / 启用、复制粘贴（保持多选相对位置）、删除、撤销重做；快捷键方案可选 Premiere Pro（Ctrl+K）或 Final Cut Pro X（Ctrl+B）；轨道锁定 / 隐藏；框选、缩放、平移、轨道高度调整；全部改动自动保存，首次自带内置预设时间线「时间线02」。
+- **其他**：顶栏搜索（在「收藏」分区时搜索全部收藏夹）、顶栏窗口拖动 / 双击最大化 / 真实最小化最大化关闭、诊断面板（`Alt+Shift+D`）、开发者工具（`F12`）。
+- 完整操作说明见仓库或 Release 压缩包内的 `调试说明.txt`。
 
-## 依赖
-- Python 3.14 + Pillow、numpy、opencv-python、vtracer：`pip install pillow numpy opencv-python vtracer`
-- 原图目录 `贴纸/` 只读，脚本不会删除或覆盖原文件。
+### 数据与日志
+
+- 登录状态与缓存：`%LOCALAPPDATA%\Bijian\WebView2`
+- 运行日志：`%LOCALAPPDATA%\Bijian\desktop-debug.log`
+- 可用环境变量 `BIJIAN_APPDATA` 指定其他数据目录。
+- 调试版默认不开放远程调试端口，命令行加 `--debug-port` 才会开启本机 9222 端口（平时不要加）。
+
+## 自行编译
+
+环境：Windows 10 / 11 x64、.NET Framework 4.x（系统自带 `C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe`）、Python 3 + Pillow。
+
+```bash
+pip install pillow
+python build_desktop.py
+```
+
+产物位于 `dist\desktop-debug\`：`哔剪.exe`、3 个 WebView2 DLL 与 `调试说明.txt`。WebView2 SDK DLL 已放在 `desktop/sdk/`，编译无需联网。主脚本 `src/bijian.user.js` 已内联全部素材数据，可直接编译。
+
+## 目录结构
+
+- `src/bijian.user.js`：桌面版主脚本（界面、素材、时间线逻辑，素材已内联）
+- `src/desktop/Program.cs`：WebView2 宿主窗口（无边框窗口、托盘级窗口控制、Cookie 清理、恢复初始设置等）
+- `build_desktop.py`：编译脚本，生成 exe 与发布说明
+- `desktop/sdk/`、`desktop/app.ico`：WebView2 DLL 与程序图标
+- `assets/`：图标、素材、文本、特效、音乐、时间线预设等资源与清单（见 [素材说明.md](素材说明.md)）
+- `scripts/`：素材生成 / 注入脚本与自动化验证脚本（`build_*.py`、`inject_*.py`、`verify_*.mjs`）
+- `贴纸/`：原始精灵图（只读）
+- `index.html`：贴纸图标展示页（可直接用浏览器打开）
+
+素材与图标的生成、注入流程和依赖见 [素材说明.md](素材说明.md)。
+
+## 说明
+
+- 本程序只改变页面外观与布局；B 站账号、评论、弹幕等仍按真实账号生效。
+- 不读取 Cookie 用于其他用途，不调用 B 站签名或私有接口，不绕过验证码；搜索、热门、收藏、相关推荐、评论均取自页面内 B 站原生页面的显示内容，发评论 / 弹幕由 B 站原生组件提交。

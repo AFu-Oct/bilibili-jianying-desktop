@@ -10,7 +10,7 @@
   if (document.__JY_SKIN_ACTIVE__) return;
   document.__JY_SKIN_ACTIVE__ = true;
 
-  const VERSION = '1.0.0';
+  const VERSION = '1.0.1';
   const STORE_ORIGINAL = 'jy_original_v1';
   const START_MUTED_KEY = 'jy_start_muted_v1';
   const PLAY_MODE_KEY = 'jy_play_mode_v1';
@@ -31,6 +31,7 @@
   let mode = null;
   if (host === 'search.bilibili.com') mode = 'search';
   else if (host === 'passport.bilibili.com') mode = 'login';
+  else if (host === 'space.bilibili.com' && /^\/\d+\/favlist(\/|$)/.test(path)) mode = 'fav';
   else if (host === 'www.bilibili.com' || host === 'bilibili.com') {
     if (/^\/video\/(BV|av)/i.test(path)) mode = 'video';
     else if (/^\/v\/popular(\/|$)/.test(path)) mode = 'list';
@@ -39,8 +40,8 @@
   }
   if (!mode) return;
   const IS_FRAME = (() => { try { return window.top !== window; } catch (e) { return true; } })();
-  // 热门页只在隐藏列表子框架里提取数据，不作为顶层界面
-  if (mode === 'list' && !IS_FRAME) return;
+  // 热门页与收藏页只在隐藏列表子框架里提取数据，不作为顶层界面
+  if ((mode === 'list' || mode === 'fav') && !IS_FRAME) return;
   const TOP_IS_HOME = !IS_FRAME && mode === 'home';
 
   // ---------------------------------------------------------------------------
@@ -125,6 +126,11 @@
     activeRtab: 'text',
     folderKey: 'home',
     hotCat: 'popular',
+    favCat: 'all',
+    favFolders: [],
+    favUid: '',
+    favFrame: null,
+    favToken: 0,
     stickerCat: 0,
     stickerOrder: [],
     textCat: 0,
@@ -974,7 +980,7 @@
   // 外壳构建
   // ---------------------------------------------------------------------------
   const TABS = [
-    ['media', '分区', 'media'], ['audio', '热门', 'audio'], ['material', '素材', 'material'], ['music', '音乐', 'music'], ['text', '文本', 'text'],
+    ['media', '分区', 'media'], ['audio', '热门', 'audio'], ['fav', '收藏', 'star'], ['material', '素材', 'material'], ['music', '音乐', 'music'], ['text', '文本', 'text'],
     ['sticker', '贴纸', 'sticker'], ['effect', '特效', 'effect'], ['transition', '转场', 'transition'],
     ['caption', '字幕', 'caption'], ['smart', '智能包装', 'smart'], ['filter', '滤镜', 'filter'],
     ['adjust', '调节', 'adjust'], ['template', '模板', 'template'], ['avatar', '数字人', 'avatar'],
@@ -1169,6 +1175,7 @@
   const SMALL_PARTITION_SETS = {
     media: null,
     audio: HOT_CATS.map(([key, label]) => ({ key, label })),
+    fav: null,
     sticker: STICKER_CATS.map(([emoji, label], i) => ({ key: String(i), label, emoji })),
     material: MATERIAL_GROUPS.map(([key, label, emoji]) => ({ key, label, emoji })),
     music: MUSIC_CATS.map(([emoji, label], i) => ({ key: String(i), label, emoji })),
@@ -1180,11 +1187,13 @@
   };
   function smallPartitionsOf(tab) {
     if (tab === 'media') return partitionList().map(([key, label]) => ({ key, label }));
+    if (tab === 'fav') return state.favFolders || [];
     return SMALL_PARTITION_SETS[tab] || [];
   }
   function activeSmallPartitionKey(tab) {
     if (tab === 'media') return state.folderKey;
     if (tab === 'audio') return state.hotCat;
+    if (tab === 'fav') return state.favCat;
     if (tab === 'sticker') return String(state.stickerCat);
     if (tab === 'text') return String(state.textCat);
     if (tab === 'material') return state.materialCat;
@@ -2103,7 +2112,10 @@
     refs.searchInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         const kw = refs.searchInput.value.trim();
-        if (kw && (state.activeTab === 'media' || state.activeTab === 'audio')) searchVideos(kw);
+        if (kw) {
+          if (state.activeTab === 'fav') searchFavVideos(kw);
+          else if (state.activeTab === 'media' || state.activeTab === 'audio') searchVideos(kw);
+        }
       }
       e.stopPropagation();
     });
@@ -2111,6 +2123,7 @@
     if (refs.searchClear) refs.searchClear.addEventListener('click', () => {
       refs.searchInput.value = '';
       syncSearchClear();
+      if (state.activeTab === 'fav') loadFav(state.favCat);
       refs.searchInput.focus();
     });
 
@@ -2556,6 +2569,8 @@
       selectPartition(key);
     } else if (tab === 'audio') {
       loadHot(key);
+    } else if (tab === 'fav') {
+      loadFav(key);
     } else if (tab === 'sticker') {
       state.stickerCat = Number(key) || 0;
       state.stickerOrder = state.stickerCat === 0 ? STICKER_IDS.slice() : randomStickerOrder();
@@ -2801,6 +2816,7 @@
   }
   async function refreshCurrentPartition() {
     if (state.refreshing) return;
+    if (state.activeTab === 'fav') { loadFav(state.favCat); return; }
     const k = state.folderKey || 'home';
     const label = PARTITION_LABEL[k] || k;
     if (state.activeTab !== 'media') activateMediaTab();
@@ -3211,6 +3227,7 @@
       return (r.ok || document.querySelector('.header-login-entry')) ? r : null;
     }, 4000, 300);
     state.login = info || read();
+    state.favUid = readFavUid();
     renderLoginBtn();
   }
   function renderLoginBtn() {
@@ -5415,16 +5432,16 @@
       if (!a) return;
       const href = normalizeVideoHref(a.getAttribute('href'));
       if (!href || seen.has(href)) return;
-      const titleEl = card.querySelector('.bili-video-card__info--tit, .video-name, .title, h3, p[title]');
+      const titleEl = card.querySelector('.bili-video-card__info--tit, .bili-video-card__title, .video-name, .title, h3, p[title]');
       const img = card.querySelector('img');
       let title = titleEl ? (titleEl.getAttribute('title') || titleEl.innerText || titleEl.textContent || '') : '';
       title = title.replace(/\s+/g, ' ').trim();
       if (!title && img) title = (img.alt || '').trim();
       if (!title) return;
       const cover = img ? (img.getAttribute('data-src') || img.currentSrc || img.src || '') : '';
-      const durEl = card.querySelector('.bili-video-card__stats__duration, [class*="duration"]');
+      const durEl = card.querySelector('.bili-video-card__stats__duration, [class*="duration"], .bili-cover-card__stat:last-child span');
       const dur = durEl ? durEl.innerText.trim() : '';
-      const ownerEl = card.querySelector('.bili-video-card__info--author, .up-name, .upname');
+      const ownerEl = card.querySelector('.bili-video-card__info--author, .bili-video-card__author, .up-name, .upname');
       const owner = ownerEl ? ownerEl.innerText.trim().split('\n')[0].trim() : '';
       seen.add(href);
       out.push({ href, title, cover: absUrl(cover), dur, seconds: parseDur(dur), owner });
@@ -5443,6 +5460,124 @@
       } catch (e) { /* ignore */ }
     });
     return items;
+  }
+
+  // 收藏页子框架：按父页指令驱动 B 站原生收藏夹侧栏、范围菜单与搜索框，回传卡片 DOM
+  function favSend(payload) {
+    try { if (window.parent && window.parent !== window) window.parent.postMessage(payload, '*'); } catch (e) { /* ignore */ }
+  }
+  function favFoldersDom() {
+    const out = [];
+    const col = [...document.querySelectorAll('.vui_collapse_item')].find((c) => {
+      const h = c.querySelector('.vui_collapse_item_header');
+      return h && h.innerText.includes('我创建的收藏夹');
+    });
+    if (!col) return out;
+    col.querySelectorAll('.vui_sidebar-item').forEach((el) => {
+      const titleEl = el.querySelector('.vui_sidebar-item-title');
+      const name = titleEl ? titleEl.innerText.trim().split('\n')[0].trim() : '';
+      if (name && name !== '新建收藏夹') out.push({ key: name, label: name });
+    });
+    return out;
+  }
+  function favFolderEl(name) {
+    return [...document.querySelectorAll('.vui_sidebar-item')].find((el) => {
+      const t = el.querySelector('.vui_sidebar-item-title');
+      return t && t.innerText.trim().split('\n')[0].trim() === name;
+    }) || null;
+  }
+  function favCardsKey(list) {
+    return (list || []).slice(0, 5).map((c) => c.href).join('|') + '#' + (list || []).length;
+  }
+  function favInputValue() {
+    const input = document.querySelector('input.fav-list-header-filter__search');
+    return input ? input.value : '';
+  }
+  function favSetKeyword(kw) {
+    const input = document.querySelector('input.fav-list-header-filter__search');
+    if (!input) return false;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    setter.call(input, String(kw || ''));
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    return true;
+  }
+  async function favSetScopeAll() {
+    const btn = document.querySelector('.fav-list-header-filter__search .menu-popover button');
+    if (!btn || (btn.innerText || '').trim().startsWith('全部')) return;
+    btn.click();
+    await sleep(300);
+    const item = [...document.querySelectorAll('.menu-popover__panel-item')].find((x) => x.textContent.trim() === '全部收藏夹');
+    if (item) item.click();
+    await sleep(400);
+  }
+  async function favSetScopeCurrent() {
+    const btn = document.querySelector('.fav-list-header-filter__search .menu-popover button');
+    if (!btn || (btn.innerText || '').trim().startsWith('当前')) return;
+    btn.click();
+    await sleep(300);
+    const item = [...document.querySelectorAll('.menu-popover__panel-item')].find((x) => x.textContent.trim() === '当前收藏夹');
+    if (item) item.click();
+    await sleep(400);
+  }
+  async function favWaitChange(before, timeoutMs = 10000) {
+    const start = Date.now();
+    while (Date.now() - start < timeoutMs) {
+      await sleep(300);
+      const list = collectListCards();
+      if (list.length && favCardsKey(list) !== before) return list;
+    }
+    return collectListCards();
+  }
+  function initFavFrame() {
+    const started = Date.now();
+    let sent = false;
+    const ready = () => {
+      if (sent) return;
+      const folders = favFoldersDom();
+      const items = collectListCards();
+      if (!folders.length || !items.length) {
+        if (Date.now() - started > 14000) { sent = true; favSend({ jy: 'fav-ready', folders, items }); }
+        return;
+      }
+      sent = true;
+      favSend({ jy: 'fav-ready', folders, items });
+    };
+    ready();
+    const t = setInterval(() => { ready(); if (sent) clearInterval(t); }, 400);
+    let chain = Promise.resolve();
+    window.addEventListener('message', (ev) => {
+      const d = ev.data;
+      if (!d || d.jy !== 'fav-cmd' || ev.source !== window.parent) return;
+      chain = chain.then(async () => {
+        const before = favCardsKey(collectListCards());
+        let items = collectListCards();
+        if (d.act === 'init') {
+          ready();
+        } else if (d.act === 'folder') {
+          await favSetScopeCurrent();
+          const hadKw = !!favInputValue();
+          favSetKeyword('');
+          await sleep(600);
+          const el = favFolderEl(d.name || '');
+          if (el && !el.classList.contains('vui_sidebar-item--active')) {
+            const mid = favCardsKey(collectListCards());
+            el.click();
+            items = await favWaitChange(mid);
+          } else {
+            items = await favWaitChange(before, hadKw ? 4000 : 1200);
+          }
+        } else if (d.act === 'search') {
+          await favSetScopeAll();
+          favSetKeyword(d.keyword || '');
+          items = await favWaitChange(before);
+        } else if (d.act === 'clear') {
+          favSetKeyword('');
+          items = await favWaitChange(before);
+        }
+        favSend({ jy: 'fav-data', seq: d.seq, act: d.act, folders: favFoldersDom(), items });
+      }).catch(() => {});
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -5659,12 +5794,179 @@
       state.listFrame = { el: f, id, kind };
     });
   }
+
+  // 收藏大分区：常驻跨域隐藏 iframe + postMessage 指令，走 B 站原生收藏夹目录与「全部收藏夹」搜索
+  let favCmdSeq = 0;
+  function readFavUid() {
+    const links = [...document.querySelectorAll('.header-avatar-wrap a[href*="space.bilibili.com/"], a[href*="space.bilibili.com/"][href*="/favlist"]')];
+    for (const a of links) {
+      const m = (a.getAttribute('href') || '').match(/space\.bilibili\.com\/(\d+)/);
+      if (m) return m[1];
+    }
+    return '';
+  }
+  function closeFavFrame() {
+    const f = state.favFrame;
+    state.favFrame = null;
+    if (f && f.el) { try { f.el.remove(); } catch (e) { /* ignore */ } }
+  }
+  function favPost(act, extra = {}, timeoutMs = 18000) {
+    const f = state.favFrame;
+    if (!f || !f.el || !f.el.contentWindow) return Promise.reject(new Error('收藏页尚未就绪'));
+    const seq = ++favCmdSeq;
+    return new Promise((resolve, reject) => {
+      const onMsg = (ev) => {
+        const d = ev.data;
+        if (!d || d.jy !== 'fav-data' || d.seq !== seq) return;
+        let src = null;
+        try { src = f.el.contentWindow; } catch (e) { /* ignore */ }
+        if (!src || ev.source !== src) return;
+        cleanup();
+        resolve(d);
+      };
+      const cleanup = () => { window.removeEventListener('message', onMsg); clearTimeout(timer); };
+      const timer = setTimeout(() => { cleanup(); reject(new Error('收藏页响应超时')); }, timeoutMs);
+      window.addEventListener('message', onMsg);
+      try { f.el.contentWindow.postMessage(Object.assign({ jy: 'fav-cmd', act, seq }, extra), '*'); }
+      catch (e) { cleanup(); reject(e); }
+    });
+  }
+  function openFavFrame(timeoutMs = 20000) {
+    if (state.favFrame && state.favFrame.el) return Promise.resolve(state.favFrame);
+    closeFavFrame();
+    const uid = state.favUid || readFavUid();
+    if (!uid) return Promise.reject(new Error('未登录，请先登录 B 站账号'));
+    return new Promise((resolve, reject) => {
+      const f = document.createElement('iframe');
+      f.className = 'jy-list-frame';
+      f.setAttribute('aria-hidden', 'true');
+      f.setAttribute('tabindex', '-1');
+      f.style.cssText = 'position:fixed;left:-12000px;top:0;width:1280px;height:900px;border:0;opacity:0;pointer-events:none;z-index:-1;';
+      const rec = { el: f, uid, ready: false };
+      state.favFrame = rec;
+      let done = false;
+      const cleanup = () => { window.removeEventListener('message', onMsg); clearTimeout(timer); };
+      const onMsg = (ev) => {
+        const d = ev.data;
+        if (!d || d.jy !== 'fav-ready') return;
+        let src = null;
+        try { src = f.contentWindow; } catch (e) { /* ignore */ }
+        if (!src || ev.source !== src) return;
+        done = true;
+        cleanup();
+        rec.ready = true;
+        if (Array.isArray(d.folders) && d.folders.length) state.favFolders = d.folders;
+        renderFolders();
+        resolve(rec);
+      };
+      const timer = setTimeout(() => {
+        if (done) return;
+        done = true;
+        cleanup();
+        closeFavFrame();
+        reject(new Error('收藏页加载超时'));
+      }, timeoutMs);
+      window.addEventListener('message', onMsg);
+      f.src = 'https://space.bilibili.com/' + uid + '/favlist';
+      document.body.appendChild(f);
+    });
+  }
+  function favResetPreview() {
+    if (state.frame) return;
+    document.documentElement.classList.remove('jy-player-mounted');
+    pauseCurrentVideo();
+    if (refs.transport) refs.transport.classList.add('jy-transport--home');
+    refs.preview.innerHTML = '<div class="jy-preview-empty">暂无预览</div>';
+  }
+  async function loadFav(cat) {
+    const folders = state.favFolders || [];
+    const key = cat || (folders[0] && folders[0].key) || '';
+    state.favCat = key;
+    state.favSearching = false;
+    renderFolders();
+    const label = (folders.find((p) => p.key === key) || { label: '收藏' }).label;
+    const token = ++state.favToken;
+    state.searchToken++;
+    state.frameToken++;
+    state.pendingHref = '';
+    state.browseMode = 'fav';
+    if (!state.frame) state.mode = 'fav';
+    state.keyword = '';
+    state.folderKey = '';
+    state.selected = 0;
+    state.searchPage = 1;
+    state.searchHasMore = false;
+    if (refs.searchInput && refs.searchInput.value) { refs.searchInput.value = ''; syncSearchClear(); }
+    favResetPreview();
+    refs.mediaTitle.textContent = label;
+    refs.mediaCount.textContent = '';
+    refs.grid.innerHTML = `<div class="jy-empty">正在加载「${esc(label)}」…</div>`;
+    try {
+      if (!state.login || !state.login.ok) throw new Error('请先登录 B 站账号');
+      await openFavFrame();
+      if (token !== state.favToken) return;
+      const folder = (state.favFolders || []).find((p) => p.key === key) || state.favFolders[0];
+      const res = folder ? await favPost('folder', { name: folder.key }) : await favPost('init');
+      if (token !== state.favToken) return;
+      if (Array.isArray(res.folders) && res.folders.length) { state.favFolders = res.folders; renderFolders(); }
+      const items = (res.items || []).filter((it) => it && it.href && it.title);
+      if (!items.length) {
+        state.gridItems = [];
+        renderGrid(items);
+        return;
+      }
+      state.cards = items;
+      renderGrid(items);
+      selectCard(0);
+      if (!refs.rightBody.innerHTML.trim()) setRightTab('text');
+      else if (state.activeRtab === 'comment') renderRightComments();
+    } catch (e) {
+      if (token !== state.favToken) return;
+      logErr(e);
+      refs.grid.innerHTML = '<div class="jy-empty">「' + esc(label) + '」加载失败：' + esc(e.message || '网络错误') + '</div>';
+      refs.mediaCount.textContent = '';
+    }
+  }
+  async function searchFavVideos(keyword) {
+    const kw = String(keyword || '').trim();
+    if (!kw) { loadFav(state.favCat); return; }
+    const token = ++state.favToken;
+    state.searchToken++;
+    state.frameToken++;
+    state.favSearching = true;
+    state.browseMode = 'fav';
+    if (!state.frame) state.mode = 'fav';
+    state.keyword = kw;
+    state.pendingHref = '';
+    state.selected = 0;
+    favResetPreview();
+    refs.mediaTitle.textContent = '“' + kw + '”';
+    refs.mediaCount.textContent = '';
+    refs.grid.innerHTML = `<div class="jy-empty">正在收藏夹中搜索“${esc(kw)}”…</div>`;
+    try {
+      await openFavFrame();
+      if (token !== state.favToken) return;
+      const res = await favPost('search', { keyword: kw });
+      if (token !== state.favToken) return;
+      if (Array.isArray(res.folders) && res.folders.length) { state.favFolders = res.folders; renderFolders(); }
+      const items = (res.items || []).filter((it) => it && it.href && it.title);
+      state.cards = items;
+      renderGrid(items);
+      selectCard(0);
+      if (!items.length) refs.grid.innerHTML = '<div class="jy-empty">收藏夹里没有找到相关视频</div>';
+    } catch (e) {
+      if (token !== state.favToken) return;
+      logErr(e);
+      refs.grid.innerHTML = '<div class="jy-empty">搜索失败：' + esc(e.message || '网络错误') + '</div>';
+      refs.mediaCount.textContent = '';
+    }
+  }
   // ---------------------------------------------------------------------------
   // 页面渲染入口（首页 / 搜索 / 视频都在同一个常驻外壳里切换）
   // ---------------------------------------------------------------------------
   function syncSearchClear() {
     if (!refs.searchClear || !refs.searchInput) return;
-    const canSearch = state.activeTab === 'media' || state.activeTab === 'audio';
+    const canSearch = state.activeTab === 'media' || state.activeTab === 'audio' || state.activeTab === 'fav';
     refs.searchClear.classList.toggle('show', canSearch && !!refs.searchInput.value);
   }
   function syncTabButtons() {
@@ -5673,12 +5975,14 @@
     syncSearchClear();
   }
   function activateMediaTab() {
+    if (state.activeTab === 'fav') { state.favToken++; closeFavFrame(); }
     state.activeTab = 'media';
     if (refs.media) refs.media.classList.remove('jy-media--sticker', 'jy-media--material', 'jy-media--transition', 'jy-media--text', 'jy-media--audio');
     syncTabButtons();
     renderFolders();
   }
   function setLeftTab(key) {
+    if (key !== 'fav' && state.activeTab === 'fav') { state.favToken++; closeFavFrame(); }
     state.activeTab = key;
     if (refs.media) refs.media.classList.remove('jy-media--sticker', 'jy-media--material', 'jy-media--transition', 'jy-media--text', 'jy-media--audio');
     syncTabButtons();
@@ -5686,6 +5990,10 @@
     renderFolders();
     if (key === 'audio') {
       loadHot(state.hotCat || 'popular');
+      return;
+    }
+    if (key === 'fav') {
+      loadFav(state.favCat);
       return;
     }
     if (isTfxTab(key)) {
@@ -6000,6 +6308,7 @@
         <div><b>这是什么</b>：把 B 站首页、搜索页和视频播放页换成哔剪界面，内容仍然是真实的 B 站；整个界面常驻，切换分区或视频时不再刷新整个页面。</div>
         <div><b>素材库</b>：首页推荐和搜索结果是“素材”，点击即可播放视频；左侧文件夹和搜索框会在当前界面内切换分区 / 搜索（不再跳转页面）。</div>
         <div><b>音乐</b>：「素材」与「文本」之间的「音乐」大分区首个为「音效」（64 个），另有 21 个音乐小分区，每区 16 首、时长随机 2~4 分钟并配 64 张专辑封面之一。按住卡片拖到时间线（鼠标对准片段开头）或点右侧按钮追加；音频轨只能在主轨下方，波形按实际宽度密集生成，每个片段各不相同。</div>
+        <div><b>收藏</b>：「热门」与「素材」之间的「收藏」大分区读取当前登录账号的收藏夹目录，小分区名称与账号中的自建收藏夹一致。切到「收藏」后顶栏搜索框自动改为搜索全部收藏夹里的视频，结果与排序同 B 站原生收藏夹搜索。</div>
         <div><b>监视器</b>：只显示视频画面；观看人数、弹幕开关、弹幕输入和全屏都在画面下方的控制栏，底部播放键与时间码同步。</div>
         <div><b>模块大小</b>：拖动模块之间的分隔缝隙可调整大小（左栏 / 播放窗口 / 右栏宽度、时间线高度），其余模块自动补位；双击分隔条恢复默认大小，大小会自动记住。</div>
         <div><b>右侧面板</b>：第一个「文本」是文字属性面板（字体、字号、样式、预设样式、位置大小等）；第二个「评论」显示真实评论，下滑到底自动加载更多，输入框发送的内容会作为真实评论提交到 B 站。</div>
@@ -6393,6 +6702,8 @@
       initListFrame('search');
     } else if (mode === 'list') {
       initListFrame('list');
+    } else if (mode === 'fav') {
+      initFavFrame();
     } else if (mode === 'home') {
       initListFrame('home');
     }

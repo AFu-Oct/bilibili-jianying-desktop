@@ -161,7 +161,7 @@ sprite 已内联进页面，`file://` 下无需担心 `<use>` 跨域问题。
 - `assets/icons/icons.svg`：192 个 `<symbol>` 合并的 SVG sprite（viewBox 均为 `0 0 100 100`）
 - `assets/icons/manifest.json`：id、来源图、行列、主色、尺寸
 - `scripts/build_icons.py`：从 `贴纸/` 裁剪、矢量化、合并 sprite，并统计 WebP 对比体积
-- `scripts/gen_pages.py`：生成 `index.html` 与 `README.md`
+- `scripts/gen_pages.py`：生成 `index.html` 与 `素材说明.md`
 - `scripts/inject_stickers.py`：把 sprite 注入 `src/bijian.user.js`，然后 `python build_desktop.py` 重编译
 
 ## 排列规则
@@ -178,11 +178,11 @@ sprite 已内联进页面，`file://` 下无需担心 `<use>` 跨域问题。
 - Python 3.14 + Pillow、numpy、opencv-python、vtracer：`pip install pillow numpy opencv-python vtracer`
 - 原图目录 `贴纸/` 只读，脚本不会删除或覆盖原文件。
 """
-    with open(os.path.join(ROOT, "README.md"), "w", encoding="utf-8") as f:
+    with open(os.path.join(ROOT, "素材说明.md"), "w", encoding="utf-8") as f:
         f.write(readme)
-    print("index.html=%d B README.md=%d B ids=%d" % (
+    print("index.html=%d B 素材说明.md=%d B ids=%d" % (
         os.path.getsize(os.path.join(ROOT, "index.html")),
-        os.path.getsize(os.path.join(ROOT, "README.md")), len(ids)))
+        os.path.getsize(os.path.join(ROOT, "素材说明.md")), len(ids)))
 
 
 if __name__ == "__main__":

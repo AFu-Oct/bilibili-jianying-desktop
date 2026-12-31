@@ -132,7 +132,7 @@ namespace BijianSkin
         {
             try
             {
-                Log("start desktop-debug v1.0.0 url=" + startUrl);
+                Log("start desktop-debug v1.0.1 url=" + startUrl);
                 json.MaxJsonLength = int.MaxValue;
                 CoreWebView2EnvironmentOptions opts = new CoreWebView2EnvironmentOptions();
                 opts.AdditionalBrowserArguments = "--autoplay-policy=no-user-gesture-required" + (debugPort ? " --remote-debugging-port=9222" : "");
