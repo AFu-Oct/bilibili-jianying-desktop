@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 const ROOT = 'D:/Python/伪B站';
-const SRC = ROOT + '/src/jianying.user.js';
+const SRC = ROOT + '/src/bijian.user.js';
 const SAVE_KEY = 'jy_timeline_docs_v1';
 const src = fs.readFileSync(SRC, 'utf8');
 const i0 = src.indexOf('  const HOT_CATS = [');

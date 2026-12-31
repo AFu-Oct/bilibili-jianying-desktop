@@ -9,7 +9,7 @@ sprite 已内联进页面，`file://` 下无需担心 `<use>` 跨域问题。
 - `assets/icons/manifest.json`：id、来源图、行列、主色、尺寸
 - `scripts/build_icons.py`：从 `贴纸/` 裁剪、矢量化、合并 sprite，并统计 WebP 对比体积
 - `scripts/gen_pages.py`：生成 `index.html` 与 `README.md`
-- `scripts/inject_stickers.py`：把 sprite 注入 `src/jianying.user.js`，然后 `python build_desktop.py` 重编译
+- `scripts/inject_stickers.py`：把 sprite 注入 `src/bijian.user.js`，然后 `python build_desktop.py` 重编译
 
 ## 排列规则
 图标固定尺寸，不随窗口拉伸；列数 = `floor((容器宽 - 内边距) / (图标宽 + 间距))`，行数 = `floor((容器高 - 内边距) / (图标高 + 间距))`。窗口变宽自动多列，变窄自动少列，超出部分滚动。

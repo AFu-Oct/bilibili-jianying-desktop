@@ -10,7 +10,7 @@ using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
-namespace JianyingSkin
+namespace BijianSkin
 {
     internal static class Program
     {
@@ -20,6 +20,14 @@ namespace JianyingSkin
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.Run(new MainForm(args));
+        }
+
+        internal static string AppDataDir()
+        {
+            string custom = Environment.GetEnvironmentVariable("BIJIAN_APPDATA");
+            return string.IsNullOrEmpty(custom)
+                ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Bijian")
+                : custom;
         }
     }
 
@@ -61,23 +69,23 @@ namespace JianyingSkin
 
         public MainForm(string[] args)
         {
-            Text = "剪映专业版";
+            Text = "哔剪";
             Width = 1440;
             Height = 900;
             MinimumSize = new Size(1024, 680);
             StartPosition = FormStartPosition.CenterScreen;
             BackColor = Color.FromArgb(20, 20, 20);
-            // 无原生标题栏：窗口控制按钮由剪映风格顶栏提供（拖动、双击最大化、边缘缩放由本窗体处理）
+            // 无原生标题栏：窗口控制按钮由哔剪风格顶栏提供（拖动、双击最大化、边缘缩放由本窗体处理）
             FormBorderStyle = FormBorderStyle.None;
             KeyPreview = true;
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
 
-            string baseDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "JianyingSkin");
+            string baseDir = Program.AppDataDir();
             dataDir = Path.Combine(baseDir, "WebView2");
             Directory.CreateDirectory(dataDir);
             logPath = Path.Combine(baseDir, "desktop-debug.log");
 
-            skinJs = LoadResource("jianying.user.js");
+            skinJs = LoadResource("bijian.user.js");
             startUrl = "https://www.bilibili.com/";
             // 默认不开放远程调试端口；仅当显式传入 --debug-port 时才开启 9222 供本地排查
             if (args != null)
@@ -131,15 +139,13 @@ namespace JianyingSkin
                 CoreWebView2Environment env = await CoreWebView2Environment.CreateAsync(null, dataDir, opts);
                 await webView.EnsureCoreWebView2Async(env);
                 core = webView.CoreWebView2;
-                core.AddWebResourceRequestedFilter("https://jy-draft.local/*", CoreWebView2WebResourceContext.All);
-                core.WebResourceRequested += OnDraftResourceRequested;
                 core.Settings.AreDevToolsEnabled = true;
                 core.Settings.AreDefaultContextMenusEnabled = true;
                 core.Settings.IsStatusBarEnabled = false;
                 core.Settings.AreBrowserAcceleratorKeysEnabled = true;
                 core.Settings.IsZoomControlEnabled = false;
                 core.Settings.IsWebMessageEnabled = true;
-                core.DocumentTitleChanged += delegate { if (Text != "剪映专业版") Text = "剪映专业版"; };
+                core.DocumentTitleChanged += delegate { if (Text != "哔剪") Text = "哔剪"; };
                 core.NewWindowRequested += OnNewWindowRequested;
                 core.WebMessageReceived += OnWebMessageReceived;
                 core.NavigationStarting += delegate(object s, CoreWebView2NavigationStartingEventArgs a) { Log("nav -> " + a.Uri); };
@@ -154,7 +160,7 @@ namespace JianyingSkin
             catch (Exception ex)
             {
                 Log("INIT ERROR: " + ex);
-                MessageBox.Show("启动失败：\r\n" + ex.Message + "\r\n\r\n请确认系统已安装 Microsoft Edge WebView2 运行时（Win10/11 通常自带）。", "剪映专业版", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("启动失败：\r\n" + ex.Message + "\r\n\r\n请确认系统已安装 Microsoft Edge WebView2 运行时（Win10/11 通常自带）。", "哔剪", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -217,105 +223,13 @@ namespace JianyingSkin
                     case "close": Close(); break;
                     case "devtools": OpenDevTools(); break;
                     case "logout": ClearLoginState(); break;
+                    case "reset": ResetAll(); break;
                 }
             }
             else if (jy == "log")
             {
                 Log("JS " + msg);
             }
-            else if (jy == "draft")
-            {
-                HandleDraftMessage(data);
-            }
-        }
-
-        // 本地草稿文件（内容/封面）通过虚拟地址 https://jy-draft.local/file?path=... 提供给页面
-        private void OnDraftResourceRequested(object sender, CoreWebView2WebResourceRequestedEventArgs e)
-        {
-            try
-            {
-                Uri uri = new Uri(e.Request.Uri);
-                if (!string.Equals(uri.Host, "jy-draft.local", StringComparison.OrdinalIgnoreCase)) return;
-                string query = uri.Query ?? "";
-                string encoded = "";
-                foreach (string part in query.TrimStart('?').Split('&'))
-                {
-                    if (part.StartsWith("path=", StringComparison.Ordinal))
-                    {
-                        encoded = part.Substring(5);
-                        break;
-                    }
-                }
-                string path = Uri.UnescapeDataString(encoded).Replace('/', '\\');
-                // 只允许读取剪映草稿目录（默认目录及 root_meta_info 中登记的草稿文件夹）内的文件，
-                // 避免页面通过虚拟地址读取本机其它任意文件
-                string metaDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "JianyingPro", "User Data", "Projects", "com.lveditor.draft");
-                string metaPath = Path.Combine(metaDir, "root_meta_info.json");
-                List<string> roots = new List<string>();
-                roots.Add(metaDir);
-                try
-                {
-                    if (File.Exists(metaPath))
-                    {
-                        var meta = json.Deserialize<Dictionary<string, object>>(File.ReadAllText(metaPath, Encoding.UTF8));
-                        object storeObj;
-                        if (meta != null && meta.TryGetValue("all_draft_store", out storeObj) && storeObj != null && !(storeObj is string))
-                        {
-                            var storeEnum = storeObj as System.Collections.IEnumerable;
-                            if (storeEnum != null)
-                            {
-                                foreach (object o in storeEnum)
-                                {
-                                    var d2 = o as Dictionary<string, object>;
-                                    if (d2 == null) continue;
-                                    string fold = GetStr(d2, "draft_fold_path").Replace('/', '\\').Trim();
-                                    if (fold.Length > 0) roots.Add(fold);
-                                }
-                            }
-                        }
-                    }
-                }
-                catch (Exception) { }
-                string pathFull = "";
-                try { pathFull = string.IsNullOrEmpty(path) ? "" : Path.GetFullPath(path); } catch (Exception) { pathFull = ""; }
-                bool allowed = false;
-                if (pathFull.Length > 0)
-                {
-                    foreach (string r in roots)
-                    {
-                        string rr = "";
-                        try { rr = Path.GetFullPath(r).TrimEnd('\\') + "\\"; } catch (Exception) { continue; }
-                        if (pathFull.StartsWith(rr, StringComparison.OrdinalIgnoreCase)) { allowed = true; break; }
-                    }
-                }
-                if (!allowed || !File.Exists(pathFull))
-                {
-                    ServeDraftBytes(e, new byte[0], 404, "Not Found", "text/plain");
-                    return;
-                }
-                path = pathFull;
-                string ext = Path.GetExtension(path).ToLowerInvariant();
-                string mime = "application/json; charset=utf-8";
-                if (ext == ".jpg" || ext == ".jpeg") mime = "image/jpeg";
-                else if (ext == ".png") mime = "image/png";
-                else if (ext == ".webp") mime = "image/webp";
-                else if (ext == ".bmp") mime = "image/bmp";
-                byte[] bytes = File.ReadAllBytes(path);
-                ServeDraftBytes(e, bytes, 200, "OK", mime);
-            }
-            catch (Exception ex)
-            {
-                Log("draft resource error: " + ex.Message);
-                try { ServeDraftBytes(e, new byte[0], 500, "Error", "text/plain"); } catch (Exception) { }
-            }
-        }
-
-        private void ServeDraftBytes(CoreWebView2WebResourceRequestedEventArgs e, byte[] bytes, int status, string reason, string mime)
-        {
-            if (core == null) return;
-            Stream stream = new MemoryStream(bytes);
-            string headers = "Content-Type: " + mime + "\r\nAccess-Control-Allow-Origin: *\r\nCache-Control: no-store\r\n";
-            e.Response = core.Environment.CreateWebResourceResponse(stream, status, reason, headers);
         }
 
         private static string GetStr(Dictionary<string, object> d, string key)
@@ -323,89 +237,6 @@ namespace JianyingSkin
             object v;
             if (d != null && d.TryGetValue(key, out v) && v != null) return Convert.ToString(v);
             return "";
-        }
-
-        private void PostDraftJson(object payload)
-        {
-            if (core == null) return;
-            try { core.PostWebMessageAsJson(json.Serialize(payload)); }
-            catch (Exception ex) { Log("draft post error: " + ex.Message); }
-        }
-
-        private void HandleDraftMessage(Dictionary<string, object> req)
-        {
-            if (req == null) return;
-            string act = GetStr(req, "act");
-            object idObj;
-            req.TryGetValue("id", out idObj);
-            if (act != "list") return;
-            var items = new List<Dictionary<string, object>>();
-            string listError = "";
-            try
-            {
-                string draftDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "JianyingPro", "User Data", "Projects", "com.lveditor.draft");
-                string metaPath = Path.Combine(draftDir, "root_meta_info.json");
-                if (File.Exists(metaPath))
-                {
-                    var meta = json.Deserialize<Dictionary<string, object>>(File.ReadAllText(metaPath, Encoding.UTF8));
-                    object storeObj;
-                    System.Collections.IEnumerable storeEnum = null;
-                    if (meta != null && meta.TryGetValue("all_draft_store", out storeObj) && storeObj != null && !(storeObj is string))
-                    {
-                        storeEnum = storeObj as System.Collections.IEnumerable;
-                    }
-                    if (storeEnum != null)
-                    {
-                        foreach (object o in storeEnum)
-                        {
-                            var d = o as Dictionary<string, object>;
-                            if (d == null) continue;
-                            object invObj;
-                            if (d.TryGetValue("draft_is_invisible", out invObj) && invObj != null && Convert.ToBoolean(invObj)) continue;
-                            string fold = GetStr(d, "draft_fold_path").Replace('/', '\\');
-                            if (string.IsNullOrEmpty(fold)) continue;
-                            string content = Path.Combine(fold, "draft_content.json");
-                            if (!File.Exists(content)) continue;
-                            long dur = 0;
-                            object td;
-                            if (d.TryGetValue("tm_duration", out td) && td != null) long.TryParse(Convert.ToString(td), out dur);
-                            long mod = 0;
-                            object tm;
-                            if (d.TryGetValue("tm_draft_modified", out tm) && tm != null) long.TryParse(Convert.ToString(tm), out mod);
-                            string cover = GetStr(d, "draft_cover").Replace('/', '\\');
-                            if (!string.IsNullOrEmpty(cover) && !File.Exists(cover)) cover = "";
-                            items.Add(new Dictionary<string, object>
-                            {
-                                { "name", GetStr(d, "draft_name") },
-                                { "path", content.Replace('\\', '/') },
-                                { "cover", cover.Replace('\\', '/') },
-                                { "duration", dur / 1000000.0 },
-                                { "modified", mod }
-                            });
-                        }
-                    }
-                }
-                else
-                {
-                    listError = "未找到剪映草稿索引文件：" + metaPath;
-                }
-            }
-            catch (Exception ex)
-            {
-                listError = "读取草稿列表失败：" + ex.Message;
-                Log("draft list error: " + ex);
-            }
-            items.Sort(delegate(Dictionary<string, object> a, Dictionary<string, object> b)
-            {
-                return Convert.ToInt64(b["modified"]).CompareTo(Convert.ToInt64(a["modified"]));
-            });
-            var resp = new Dictionary<string, object>();
-            resp["jy"] = "draft";
-            resp["act"] = "list";
-            resp["id"] = idObj;
-            resp["items"] = items;
-            resp["error"] = listError;
-            PostDraftJson(resp);
         }
 
         private void OpenDevTools()
@@ -417,6 +248,22 @@ namespace JianyingSkin
             catch (Exception ex)
             {
                 Log("devtools error: " + ex.Message);
+            }
+        }
+
+        // 恢复初始设置：清除所有 jy_ 界面记忆与 B 站登录 Cookie，回首页重新初始化（内置预设时间线随之恢复）
+        private async void ResetAll()
+        {
+            try
+            {
+                if (core == null) return;
+                await core.ExecuteScriptAsync("try{Object.keys(localStorage).filter(function(k){return k.indexOf('jy_')===0;}).forEach(function(k){localStorage.removeItem(k);});}catch(e){}");
+                ClearLoginState();
+                Log("reset: cleared login and all jy_ settings");
+            }
+            catch (Exception ex)
+            {
+                Log("reset error: " + ex);
             }
         }
 

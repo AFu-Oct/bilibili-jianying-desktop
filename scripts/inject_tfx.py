@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
-"""把 assets/tfx/tfx-data.json 内联进 src/jianying.user.js 的标记区间。"""
+"""把 assets/tfx/tfx-data.json 内联进 src/bijian.user.js 的标记区间。"""
 import json
 import os
 import re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-JS = os.path.join(ROOT, "src", "jianying.user.js")
+JS = os.path.join(ROOT, "src", "bijian.user.js")
 DATA = os.path.join(ROOT, "assets", "tfx", "tfx-data.json")
 BEGIN = "// __TFX_DATA_BEGIN__"
 END = "// __TFX_DATA_END__"

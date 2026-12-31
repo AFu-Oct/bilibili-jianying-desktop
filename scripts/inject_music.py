@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
-"""把 assets/music/music-covers.json 注入 src/jianying.user.js 的 MUSIC_DATA。"""
+"""把 assets/music/music-covers.json 注入 src/bijian.user.js 的 MUSIC_DATA。"""
 import json
 import os
 import re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "assets", "music", "music-covers.json")
-JS = os.path.join(ROOT, "src", "jianying.user.js")
+JS = os.path.join(ROOT, "src", "bijian.user.js")
 START = "// __MUSIC_DATA_BEGIN__"
 END = "// __MUSIC_DATA_END__"
 
@@ -21,7 +21,7 @@ def main():
     assert n == 1, "注入失败"
     with open(JS, "w", encoding="utf-8", newline="\n") as f:
         f.write(new_src)
-    print("注入完成：%d 张封面, jianying.user.js=%d B" % (len(data), len(new_src.encode("utf-8"))))
+    print("注入完成：%d 张封面, bijian.user.js=%d B" % (len(data), len(new_src.encode("utf-8"))))
 
 
 if __name__ == "__main__":

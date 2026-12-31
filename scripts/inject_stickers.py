@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
-"""把 assets/icons/icons.svg 内联注入 src/jianying.user.js，随后运行 build_desktop.py 重编译。"""
+"""把 assets/icons/icons.svg 内联注入 src/bijian.user.js，随后运行 build_desktop.py 重编译。"""
 import json
 import os
 import re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SPRITE = os.path.join(ROOT, "assets", "icons", "icons.svg")
-JS = os.path.join(ROOT, "src", "jianying.user.js")
+JS = os.path.join(ROOT, "src", "bijian.user.js")
 
 START = "// __STICKER_SPRITE_BEGIN__"
 END = "// __STICKER_SPRITE_END__"
@@ -23,7 +23,7 @@ def main():
     assert n == 1, "注入失败"
     with open(JS, "w", encoding="utf-8", newline="\n") as f:
         f.write(new_src)
-    print("注入完成：sprite=%d B, jianying.user.js=%d B" % (len(sprite.encode("utf-8")), len(new_src.encode("utf-8"))))
+    print("注入完成：sprite=%d B, bijian.user.js=%d B" % (len(sprite.encode("utf-8")), len(new_src.encode("utf-8"))))
 
 
 if __name__ == "__main__":
